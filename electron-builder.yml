@@ -1,0 +1,20 @@
+# Instalador de Windows (tarjeta #20). Se arma con: npm run dist  ->  dist/Blob-Setup-<versión>.exe
+# Instala por usuario, con acceso directo en el escritorio y en el menú Inicio. La versión nueva se instala encima de la
+# anterior. Los datos (%APPDATA%\SistemaNutri) no se tocan al actualizar ni al desinstalar.
+
+# Igual a app.setAppUserModelId en src/main/index.ts: si no coinciden, Windows no muestra los avisos del calendario.
+appId: cl.blob.nutri
+directories:
+  output: dist
+# Solo lo compilado. Sin esto entrarían los PDF de pacientes, la planilla y todo lo que haya en la carpeta del proyecto.
+files:
+  - out/**
+  - '!out/main/web.*' # modo web de prueba para AgenteQA, no va en el instalador
+# better-sqlite3-multiple-ciphers trae binarios N-API precompilados (prebuilds/) que sirven en Electron sin recompilar.
+npmRebuild: false
+win:
+  target: nsis
+  icon: blob-icon-pack/icon-512.png
+nsis:
+  artifactName: Blob-Setup-${version}.${ext}
+  shortcutName: Blob

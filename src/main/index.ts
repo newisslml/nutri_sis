@@ -75,7 +75,7 @@ function crearVentana(): void {
     height: 820,
     show: false,
     autoHideMenuBar: true,
-    title: 'Sistema Nutri',
+    title: 'Blob',
     webPreferences: {
       preload: join(__dirname, '../preload/index.js'),
       contextIsolation: true,
@@ -96,6 +96,8 @@ function crearVentana(): void {
   else ventana.loadFile(join(__dirname, '../renderer/index.html'))
 }
 
+// Windows solo muestra los avisos (calendario) de una app con su AppUserModelID; el instalador debe usar el mismo.
+app.setAppUserModelId('cl.blob.nutri')
 if (!app.requestSingleInstanceLock()) app.quit()
 app.on('second-instance', () => BrowserWindow.getAllWindows()[0]?.focus())
 app.whenReady().then(crearVentana)

@@ -420,7 +420,7 @@ const lista = (tipo: string, dieta: Dieta, filas: [string, string][]): Preparaci
  */
 export const PREPARACIONES: Preparacion[] = [
   ...lista('Colaciones', 'omnivoro', [
-    ['Leche descremada + hallulla c/ mantequilla y jamón', '1 CER · 1 CBG · 1 LBG · 1 AC'],
+    ['Leche descremada + hallulla c/ mantequilla y jamón', '2 CER · 1 CBG · 1 LBG · 1 AC'],
     ['Aliado (pan de molde + jamón + queso)', '1 CER · 1 CBG · 1 LAG'],
     ['Pan de molde integral c/ jamón de pavo', '1 CER · 1 CBG'],
     ['Leche descremada + tostadas c/ jamón de pavo', '1 CER · 1 CBG · 1 LBG'],
@@ -439,7 +439,7 @@ export const PREPARACIONES: Preparacion[] = [
     ['Yogurt protein c/ cereal de desayuno', '1 CER · 2 LBG'],
     ['Omelette (huevo c/ verduras mixtas)', '1 VG · 2 CBG'],
     ['Infusión o té verde + galletas de salvado c/ quesillo y palta', '1 CER · 1 LMG · ½ ARL'],
-    ['Jugo natural + hallulla c/ mermelada y queso', '1 CER · 1 FRT · 1 LAG · 1 AZ'],
+    ['Jugo natural + hallulla c/ mermelada y queso', '2 CER · 2 FRT · 1 LAG · 1 AZ'],
     ['Panqueques proteicos (huevo y avena)', '1 CER · 1 CBG'],
     ['Porridge proteico (avena, agua, whey, fruta)', '1 CER · 1 FRT · 2 CBG'],
     ['Muffin de microondas (huevo, avena, fruta, cacao)', '1 CER · 1 FRT · 1 CBG'],
@@ -451,7 +451,7 @@ export const PREPARACIONES: Preparacion[] = [
     ['Té', ''],
     ['Infusión de hierbas', ''],
     ['Fruta', '1 FRT'],
-    ['Jugo de fruta natural', '1 FRT'],
+    ['Jugo de fruta natural', '2 FRT'],
     ['Almendras', '1 ARL'],
     ['Maní sin sal', '1 ARL'],
     ['Maní salado', '1 ARL'],
@@ -460,7 +460,7 @@ export const PREPARACIONES: Preparacion[] = [
     ['Yogurt de soya c/ cereal y fruta', '1 CER · 1 FRT · 1 LBG'],
     ['Tostadas c/ tofu revuelto', '1 CER · 1 CBG'],
     ['Café + porridge de avena (avena, agua tibia, fruta)', '1 CER · 1 FRT'],
-    ['Jugo natural sin azúcar + tostadas c/ palta', '1 CER · 1 FRT · ½ ARL'],
+    ['Jugo natural sin azúcar + tostadas c/ palta', '1 CER · 2 FRT · ½ ARL'],
     ['Porridge vegetal (avena, leche de soya, fruta)', '1 CER · 1 FRT · 1 LMG'],
     ['Tostadas c/ palta y hummus', '1 CER · ½ CBG · ½ ARL'],
     ['Smoothie (leche de soya, fruta, proteína vegetal)', '1 FRT · 2 CBG · 1 LMG']
@@ -531,22 +531,32 @@ export function preparacionesPara(preferencia: (typeof PREFERENCIAS)[number] | n
   return PREPARACIONES.filter((p) => dietas.includes(p.dieta))
 }
 
-// Textos fijos de la hoja PLAN (cuadros de texto).
+// Textos fijos de la hoja PLAN (cuadros de texto). Antes de comenzar, preguntas frecuentes y nota de requerimientos: textos de Fabi (#67, #68, #69).
+/** Va bajo el título "Bienvenido/a <nombre> a tu equipo de nutrición deportiva". */
 export const ANTES_DE_COMENZAR = [
-  'En primer lugar, me gustaría agradecerte por confiar en mí para cuidar de tu alimentación. Mi objetivo siempre será velar porque cumplas tus objetivos, considerando tus gustos, salud, estilo de vida y por supuesto, tu deporte.',
-  'En este documento encontrarás todo lo necesario para lograr tus metas, sin embargo, cualquier duda que tengas o consideres necesario cambiar algo, siempre me puedes preguntar.'
+  'Gracias por confiar en mí para optimizar tu rendimiento y salud a través de la alimentación. Mi objetivo principal es darte la estructura, apoyo y el soporte necesario para que alcances tus metas deportivas, integrando el plan a tus hábitos y preferencias diarias.',
+  'Lo que tienes en tus manos es tu hoja de ruta. Sin embargo, el entrenamiento nutricional es dinámico: cualquier duda, ajuste o inquietud que surja en el camino la resolveremos juntos.'
 ]
-export const UTENSILIOS = {
-  intro:
-    'Para llevar a cabo esta pauta de mejor manera siempre recomiendo contar con algunos utensilios básicos. Si bien no son indispensables, nos pueden ayudar mucho. Estos son:',
+export const UTENSILIOS: { intro: string; items: [string, string][] } = {
+  intro: 'Para optimizar al máximo tus resultados, te recomiendo tener a mano dos herramientas facilitadoras:',
   items: [
-    'Balanza de piso: servirá para monitorear los cambios agudos en tu peso y así controlar más frecuentemente el progreso.',
-    'Balanza de cocina: te ayudará a ser más preciso con las porciones, y por tanto lograr los objetivos será mucho más fácil.'
+    ['Balanza de cocina:', 'Fundamental para la precisión de tus macronutrientes y para afinar el control de tus porciones.'],
+    ['Balanza de piso:', 'Útil para realizar un seguimiento continuo de tu peso y evaluar las adaptaciones del cuerpo.']
   ]
 }
 export const VIDEO_PORCIONES = 'https://youtu.be/4y6wVWrMCKs'
 export const NOTA_REQUERIMIENTOS =
-  'Esto se estima mediante modelos matemáticos, siempre hay un margen de error. Por ello, es importante que mantengas una retroalimentación constante para realizar ajustes a tiempo.'
+  'El cálculo se lleva a cabo a través de fórmulas matemáticas, por lo que siempre habrá margen de error. Es por esto que es fundamental la constante comunicación para realizar cambios en caso de ser necesario.'
+/**
+ * Escala de color de la orina de 8 tonos (Armstrong, 1994), tarjeta #65: [color, desde, hasta, lectura].
+ * ponytail: tonos aproximados de la escala publicada; Fabi debe validarlos o mandar su imagen.
+ */
+export const COLORES_ORINA = ['#fdfbe6', '#faf5c2', '#f6ec9b', '#efdd70', '#e6ca4c', '#d8b038', '#c4962a', '#a47a22']
+export const LECTURA_ORINA: [number, number, string][] = [
+  [1, 3, 'Bien hidratado'],
+  [4, 5, 'Hidratación insuficiente: bebe agua'],
+  [6, 8, 'Deshidratado: bebe agua cuanto antes']
+]
 export const NOTA_HIDRATACION =
   'Una técnica efectiva y fácil para evaluar tu estado de hidratación es el color de tu orina: si es oscura, bebe 200-250 ml (1 taza aprox.) cada 15-20 minutos hasta lograr un color más claro. Durante y después del ejercicio, la cantidad óptima es la diferencia entre tu peso antes y después de entrenar.'
 export const COMO_LEER = [
@@ -564,19 +574,19 @@ export const RECOMENDACIONES_GENERALES = [
 ]
 export const PREGUNTAS_FRECUENTES: [string, string][] = [
   [
-    '¿Qué pasa si me salgo de la dieta?',
-    'Si te sales de la pauta, no te compliques. Aprovecha la energía extra para aumentar la carga de entrenamiento o actividades al día siguiente.'
+    '¿Qué pasa si me salgo de la pauta?',
+    'Si te sales de la pauta de alimentación no pasa nada, disfruta y al día siguiente retoma la rutina de alimentación con la pauta. No debes pensar que estropeaste el trabajo hecho por salirte de la pauta.'
   ],
   [
     '¿Qué puedo comer si me da hambre?',
-    'Puedes añadir un LBG, una porción de CBG o una porción de FRT. Si es recurrente coméntamelo; puede que debamos hacer ajustes.'
+    'Puedes añadir 1 porción de LBG o 1 porción de CBG o 1 porción de FRT. Si el hambre persiste en los días, escríbeme para ver si realizamos ajustes a la pauta.'
   ],
   [
-    '¿Puedo tener un día "trampa"?',
-    'Un día de "trampa" usualmente se transforma en un exceso descontrolado. Evítalo, ya que puede retrocedernos varios pasos. Mejor sería una "comida trampa": come algo que te guste respetando tu saciedad normal. Más abajo tienes una pequeña lista de alimentos que puedes incorporar sin salirte.'
+    '¿Y no puedo salirme nunca de la pauta?',
+    'Sí, puedes tener comidas fuera de la pauta, pero lo ideal es que se respete lo que se conversa en la consulta: ver si tendremos 1 o 2 desórdenes semanales.'
   ],
   [
-    'No tengo hambre y aún me quedan porciones por completar, ¿qué hago?',
-    'Si no tienes hambre no comas por cumplir; al día siguiente continúa normalmente. Si sucede frecuentemente coméntamelo.'
+    'Me cuesta comer todo lo que dice la pauta, ¿qué debo hacer?',
+    'No te fuerces a comer todo, come hasta donde puedas y al día siguiente vuelves a servirte lo que corresponde según la pauta. Si esto persiste en los días, escríbeme para ver si realizamos ajustes a la pauta.'
   ]
 ]

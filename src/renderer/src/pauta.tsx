@@ -1,26 +1,33 @@
 // Pauta que recibe el paciente en cada control (hoja PLAN de la ficha maestra, con el resumen del control como la hoja CTRL).
 // Se ve en la pestaña Entrega y se guarda en dos PDF con printToPDF del proceso principal: Consulta nutricional y Control antropométrico.
-import { Alert, Anchor, Button, Divider, Group, List, Paper, SimpleGrid, Stack, Table, Text, Title } from '@mantine/core'
+import { Alert, Anchor, Badge, Button, ColorSwatch, Divider, Group, List, Paper, SimpleGrid, Stack, Table, Text, Title } from '@mantine/core'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import type { ReactNode } from 'react'
 import { bicompartimental, kerr, type Componente, type DatosAntropometria } from '../../calculo/antropometria'
 import { estadoNutricional } from '../../calculo/clasificacion'
 import { DIAS } from '../../calculo/gasto'
 import { evaluarPediatria } from '../../calculo/pediatria'
-import { CODIGOS, GRUPOS_INTERCAMBIO, TIEMPOS_COMIDA, hidratacion, type Porciones, type Requerimiento } from '../../calculo/intercambio'
+import { CODIGOS, GRUPOS_INTERCAMBIO, TIEMPOS_COMIDA, hidratacion, type CodigoGrupo, type Porciones, type Requerimiento } from '../../calculo/intercambio'
 import portadaAntropometria from '../../../img/Antropometria.png'
 import portadaConsulta from '../../../img/Consulta.png'
+import figuraPan from '../../../img/deportista-pan.png'
+import figuraMani from '../../../img/deportista-mani.png'
+import figuraPollo from '../../../img/deportista-pollo.png'
+import figuraPlatano from '../../../img/deportista-platano.png'
+import figuraPalta from '../../../img/deportista-palta.png'
 import type { Paciente, Pauta } from '../../shared/contratos'
-import { formatearEdad } from '../../shared/validaciones'
-import { sumarDias, totalComidas } from './alimentacion'
+import { formatearEdad, sumarDias } from '../../shared/validaciones'
+import { totalComidas } from './alimentacion'
 import { llamar } from './api'
+import { colorCss } from './graficos'
 import { decimal, fechaCL, kcal } from './formato'
-import { EvolucionPorSerie, panel } from './graficos'
 import './impresion.css'
-import type { PuntoEvolucion } from './informes'
+import { InformeBicompartimental, InformePentacompartimental, type PuntoEvolucion } from './informes'
 import {
   ALIMENTOS_POR_GRUPO,
   ANTES_DE_COMENZAR,
+  COLORES_ORINA,
+  LECTURA_ORINA,
   COMO_LEER,
   EQUIVALENTES_CER,
   MEDIDAS_CASERAS,
@@ -33,6 +40,67 @@ import {
   VIDEO_PORCIONES,
   preparacionesPara
 } from './textos-pauta'
+
+/** Códigos agrupados por aporte principal, como en la pauta de la ficha (hoja PLAN). */
+const CODIGOS_POR_APORTE: [string, CodigoGrupo[]][] = [
+  ['Carbohidratos', ['CER', 'VG', 'VLC', 'FRT', 'AZ']],
+  ['Proteínas', ['CBG', 'LAG', 'LMG', 'LBG']],
+  ['Lípidos', ['AC', 'ARL']],
+  ['Otros', ['INT', 'EX']]
+]
+
+/** Macronutriente que más aporta cada grupo: define el color de sus chips y tablas (como en la pauta de la ficha). */
+type Macro = 'Carbohidratos' | 'Proteínas' | 'Lípidos' | 'Otros'
+const MACRO: Record<CodigoGrupo, Macro> = {
+  CER: 'Carbohidratos',
+  VG: 'Carbohidratos',
+  VLC: 'Carbohidratos',
+  FRT: 'Carbohidratos',
+  AZ: 'Carbohidratos',
+  CBG: 'Proteínas',
+  LAG: 'Proteínas',
+  LMG: 'Proteínas',
+  LBG: 'Proteínas',
+  AC: 'Lípidos',
+  ARL: 'Lípidos',
+  INT: 'Otros',
+  EX: 'Otros'
+}
+const COLOR_MACRO: Record<Macro, string> = { Carbohidratos: 'yellow', Proteínas: 'red', Lípidos: 'green', Otros: 'gray' }
+
+/** Chip de un grupo: "1 CER" con el color de su macronutriente. */
+const Chip = ({ codigo, texto }: { codigo: string; texto?: string }) => (
+  <Badge size="sm" variant="light" color={COLOR_MACRO[MACRO[codigo as CodigoGrupo]]} radius="sm" tt="none" fw={600} style={{ flexShrink: 0 }}>
+    {texto ?? codigo}
+  </Badge>
+)
+
+/** Porciones de un tiempo de comida como chips; "—" si no tiene ninguna. */
+function ChipsPorciones({ p }: { p: Porciones }) {
+  const codigos = CODIGOS.filter((c) => (p[c] ?? 0) > 0)
+  if (codigos.length === 0) return <Text size="xs">—</Text>
+  return (
+    <Group gap={4}>
+      {codigos.map((c) => (
+        <Chip key={c} codigo={c} texto={`${cantidad(p[c]!)} ${c}`} />
+      ))}
+    </Group>
+  )
+}
+
+const LEYENDA: Macro[] = ['Proteínas', 'Carbohidratos', 'Lípidos']
+const Leyenda = () => (
+  <Group gap="md" mb="sm">
+    {LEYENDA.map((m) => (
+      <Group key={m} gap={4} wrap="nowrap">
+        <ColorSwatch size={10} color={colorCss(`${COLOR_MACRO[m]}.6`)} />
+        <Text size="xs" c="dimmed">
+          {m}
+        </Text>
+      </Group>
+    ))}
+  </Group>
+)
 
 const gramos = (n: number) => `${Math.round(n).toLocaleString('es-CL')} g`
 const FRACCION: Record<string, string> = { '0.25': '¼', '0.5': '½', '0.75': '¾' }
@@ -57,8 +125,11 @@ function composicion(d: DatosAntropometria): { metodo: string; nombreGrasa: stri
   return null
 }
 
-const Seccion = ({ titulo, salto, children }: { titulo: string; salto?: boolean; children: ReactNode }) => (
-  <Paper withBorder p="md" className={salto ? 'pauta-seccion pauta-salto' : 'pauta-seccion'}>
+/** Personaje de cada sección (sin nombre): se reparten a lo largo de la pauta. */
+const Seccion = ({ titulo, salto, figura, children }: { titulo: string; salto?: boolean; figura?: string; children: ReactNode }) => (
+  <Paper withBorder p="md" className={salto ? 'pauta-seccion pauta-salto' : 'pauta-seccion'} style={figura ? { display: 'flow-root' } : undefined}>
+    {/* Flota a la derecha: el texto la rodea y las tablas y grillas pasan por debajo (impresion.css), nunca quedan tapadas. */}
+    {figura && <img src={figura} alt="" className="pauta-figura" />}
     <Title order={3} mb="sm">
       {titulo}
     </Title>
@@ -81,12 +152,24 @@ type Props = {
   semanaEmbarazo: number | null
   datos: DatosAntropometria | null
   evolucion: PuntoEvolucion[]
+  enfermedades: string
   pauta: Pauta
   requerimientos: Requerimiento[] | null
   sinGuardar: boolean
 }
 
-export function PautaPaciente({ paciente, fecha, edadMeses, semanaEmbarazo, datos, evolucion, pauta, requerimientos, sinGuardar }: Props) {
+export function PautaPaciente({
+  paciente,
+  fecha,
+  edadMeses,
+  semanaEmbarazo,
+  datos,
+  evolucion,
+  enfermedades,
+  pauta,
+  requerimientos,
+  sinGuardar
+}: Props) {
   const sesion = useQuery({ queryKey: ['sesion'], queryFn: () => llamar('sesion.estado', undefined) })
   const nombre = `${paciente.nombres} ${paciente.apellidos}`
   // data-pdf en <html> deja visible un solo informe (impresion.css); el segundo se guarda junto al primero.
@@ -117,7 +200,6 @@ export function PautaPaciente({ paciente, fecha, edadMeses, semanaEmbarazo, dato
   const actual = evolucion.findLastIndex((p) => p.fecha === fecha)
   const anterior = actual > 0 ? evolucion[actual - 1] : null
   const agua = datos ? hidratacion(datos.pesoKg) : null
-  const usados = CODIGOS.filter((c) => pauta.dias.some((d) => d.some((x) => (x.porciones[c] ?? 0) > 0)))
   const ideas = new Map<string, string[]>()
   for (const p of preparacionesPara(paciente.preferencia)) ideas.set(p.tipo, [...(ideas.get(p.tipo) ?? []), p.nombre])
 
@@ -154,20 +236,20 @@ export function PautaPaciente({ paciente, fecha, edadMeses, semanaEmbarazo, dato
           </Text>
         )}
         {guardarPdf.data && <Text size="sm">PDF guardados: {guardarPdf.data.join(' y ')}</Text>}
-        {guardarPdf.error && <Alert color="red">{guardarPdf.error.message}</Alert>}
+        {guardarPdf.error && <Alert color="peligro">{guardarPdf.error.message}</Alert>}
       </Group>
 
       {!datos ? (
-        <Alert color="blue">Ingrese fecha, peso y talla en la pestaña Antropometría para armar la entrega.</Alert>
+        <Alert color="info">Ingrese fecha, peso y talla en la pestaña Antropometría para armar la entrega.</Alert>
       ) : (
         <>
           <Stack data-informe="nutricional">
             <Divider label="PDF Consulta nutricional" labelPosition="left" data-no-imprimir />
             <Portada imagen={portadaConsulta} nombre={nombre} />
-            <Seccion titulo="Pauta de alimentación">
+            <Seccion titulo="Pauta de alimentación" figura={figuraPan}>
               {encabezado}
               <Title order={4} mt="md" mb="xs">
-                Antes de comenzar
+                {paciente.sexo === 'F' ? 'Bienvenida' : 'Bienvenido'} {paciente.nombres} a tu equipo de nutrición deportiva
               </Title>
               {ANTES_DE_COMENZAR.map((t) => (
                 <Text key={t} size="sm" mb="xs">
@@ -176,13 +258,15 @@ export function PautaPaciente({ paciente, fecha, edadMeses, semanaEmbarazo, dato
               ))}
               <Text size="sm">{UTENSILIOS.intro}</Text>
               <List size="sm" mt={4}>
-                {UTENSILIOS.items.map((t) => (
-                  <List.Item key={t}>{t}</List.Item>
+                {UTENSILIOS.items.map(([herramienta, uso]) => (
+                  <List.Item key={herramienta}>
+                    <b>{herramienta}</b> {uso}
+                  </List.Item>
                 ))}
               </List>
             </Seccion>
 
-            <Seccion titulo="Objetivos y requerimientos">
+            <Seccion titulo="Objetivos y requerimientos" figura={figuraMani}>
               <SimpleGrid cols={2} mb="md">
                 <Dato titulo="Objetivo principal">{pauta.objetivo || '—'}</Dato>
                 <Dato titulo="Prescripción">{pauta.regimen.join(', ') || '—'}</Dato>
@@ -196,20 +280,36 @@ export function PautaPaciente({ paciente, fecha, edadMeses, semanaEmbarazo, dato
                   <Table.Thead>
                     <Table.Tr>
                       <Table.Th>Lo que deberás comer</Table.Th>
-                      <Table.Th ta="right">Calorías</Table.Th>
-                      <Table.Th ta="right">Proteínas</Table.Th>
-                      <Table.Th ta="right">Carbohidratos</Table.Th>
-                      <Table.Th ta="right">Lípidos</Table.Th>
+                      <Table.Th ta="right" c="gray.7" bg="gray.0">
+                        Calorías
+                      </Table.Th>
+                      <Table.Th ta="right" c="red.7" bg="red.0">
+                        Proteínas
+                      </Table.Th>
+                      <Table.Th ta="right" c="yellow.8" bg="yellow.0">
+                        Carbohidratos
+                      </Table.Th>
+                      <Table.Th ta="right" c="green.7" bg="green.0">
+                        Lípidos
+                      </Table.Th>
                     </Table.Tr>
                   </Table.Thead>
                   <Table.Tbody>
                     {requerimientos.map((r, i) => (
                       <Table.Tr key={DIAS[i]}>
                         <Table.Td>{DIAS[i]}</Table.Td>
-                        <Table.Td ta="right">{kcal(r.kcal)}</Table.Td>
-                        <Table.Td ta="right">{gramos(r.prot)}</Table.Td>
-                        <Table.Td ta="right">{gramos(Math.max(0, r.cho))}</Table.Td>
-                        <Table.Td ta="right">{gramos(r.lip)}</Table.Td>
+                        <Table.Td ta="right" c="gray.7">
+                          {kcal(r.kcal)}
+                        </Table.Td>
+                        <Table.Td ta="right" c="red.7">
+                          {gramos(r.prot)}
+                        </Table.Td>
+                        <Table.Td ta="right" c="yellow.8">
+                          {gramos(Math.max(0, r.cho))}
+                        </Table.Td>
+                        <Table.Td ta="right" c="green.7">
+                          {gramos(r.lip)}
+                        </Table.Td>
                       </Table.Tr>
                     ))}
                   </Table.Tbody>
@@ -242,11 +342,13 @@ export function PautaPaciente({ paciente, fecha, edadMeses, semanaEmbarazo, dato
                   <Text size="xs" c="dimmed" mt="xs">
                     {NOTA_HIDRATACION}
                   </Text>
+                  <ColorOrina />
                 </>
               )}
             </Seccion>
 
-            <Seccion titulo="Plan de alimentación" salto>
+            <Seccion titulo="Plan de alimentación" salto figura={figuraPollo}>
+              <Leyenda />
               {tiempos.length === 0 ? (
                 <Text size="sm" c="dimmed">
                   La pauta aún no tiene comidas.
@@ -278,7 +380,7 @@ export function PautaPaciente({ paciente, fecha, edadMeses, semanaEmbarazo, dato
                               .filter((c) => c.tiempo === t)
                               .map((c, j) => (
                                 <div key={j}>
-                                  <Text size="xs">{textoPorciones(c.porciones) || '—'}</Text>
+                                  <ChipsPorciones p={c.porciones} />
                                   {c.idea && (
                                     <Text size="xs" c="dimmed" fs="italic">
                                       {c.idea}
@@ -312,50 +414,71 @@ export function PautaPaciente({ paciente, fecha, edadMeses, semanaEmbarazo, dato
               <Text size="sm" mt="xs">
                 Mira este video para comprender cómo hacer la lectura de las porciones de tu pauta: <Anchor href={VIDEO_PORCIONES}>{VIDEO_PORCIONES}</Anchor>
               </Text>
+              <Title order={4} mt="md" mb="xs">
+                Códigos de los grupos
+              </Title>
+              <Text size="xs" c="dimmed" mb="xs">
+                Cada grupo lleva el color del macronutriente que más aporta, para que lo identifiques rápido en tu plan y en las ideas de platos.
+              </Text>
+              <SimpleGrid cols={4}>
+                {CODIGOS_POR_APORTE.map(([aporte, codigos]) => {
+                  const color = COLOR_MACRO[MACRO[codigos[0]]]
+                  return (
+                    <Paper key={aporte} withBorder p="xs" style={{ borderTop: `3px solid var(--mantine-color-${color}-6)` }}>
+                      <Text size="xs" fw={700} c={`${color}.8`} mb={6}>
+                        {aporte === 'Otros' ? 'Otros' : `Aporte principal: ${aporte}`}
+                      </Text>
+                      <Stack gap={4}>
+                        {codigos.map((c) => (
+                          <Group key={c} gap={6} wrap="nowrap" align="flex-start">
+                            <Chip codigo={c} />
+                            <Text size="xs">{GRUPOS_INTERCAMBIO[c].nombre}</Text>
+                          </Group>
+                        ))}
+                      </Stack>
+                    </Paper>
+                  )
+                })}
+              </SimpleGrid>
+              <Title order={4} mt="md" mb="xs">
+                Medidas caseras
+              </Title>
+              <List size="sm">
+                {MEDIDAS_CASERAS.map((t) => (
+                  <List.Item key={t}>{t}</List.Item>
+                ))}
+              </List>
             </Seccion>
 
+            {/* Secciones en columnas: el personaje va al final de la última columna, donde terminan las tablas, y no
+                arriba, donde obligaría a bajar todo el contenido (impresion.css). */}
             <Seccion titulo="Porciones de intercambio" salto>
-              {/* alignItems start: sin esto cada tabla se estira a la altura de su vecina y sus filas crecen */}
-              <SimpleGrid cols={2} style={{ alignItems: 'start' }}>
-                {(usados.length ? usados : CODIGOS).map((c) => (
-                  <TablaAlimentos key={c} titulo={`${GRUPOS_INTERCAMBIO[c].nombre} (${c})`} filas={ALIMENTOS_POR_GRUPO[c]} />
+              <Leyenda />
+              {/* En columnas (impresion.css): las tablas se acomodan de arriba abajo sin huecos. Todos los grupos, aunque la pauta no los use (#70). */}
+              <div className="pauta-columnas">
+                {CODIGOS.map((c) => (
+                  <TablaAlimentos key={c} titulo={`${GRUPOS_INTERCAMBIO[c].nombre} (${c})`} filas={ALIMENTOS_POR_GRUPO[c]} macro={MACRO[c]} enColumnas />
                 ))}
-              </SimpleGrid>
-              <SimpleGrid cols={2} mt="md">
-                <div>
-                  <Title order={4} mb="xs">
-                    Medidas caseras
-                  </Title>
-                  <List size="sm">
-                    {MEDIDAS_CASERAS.map((t) => (
-                      <List.Item key={t}>{t}</List.Item>
-                    ))}
-                  </List>
-                </div>
-                <div>
-                  <Title order={4} mb="xs">
-                    Códigos de los grupos
-                  </Title>
-                  <Text size="sm">{CODIGOS.map((c) => `${c}: ${GRUPOS_INTERCAMBIO[c].nombre}`).join(' · ')}</Text>
-                </div>
-              </SimpleGrid>
+                <img src={figuraPlatano} alt="" className="pauta-figura-final" />
+              </div>
             </Seccion>
 
             <Seccion titulo="Ideas rápidas para armar tus platos">
-              <SimpleGrid cols={2}>
+              <div className="pauta-columnas">
                 {[...ideas].map(([tipo, lista]) => (
                   <div key={tipo}>
-                    <Text fw={600} size="sm" mb={4}>
+                    <Text fw={600} size="sm" mb={4} className="pauta-subtitulo">
                       {tipo}
                     </Text>
-                    <List size="sm">
+                    <List size="sm" mb="sm">
                       {lista.map((nombre) => (
                         <List.Item key={nombre}>{nombre}</List.Item>
                       ))}
                     </List>
                   </div>
                 ))}
-              </SimpleGrid>
+                <img src={figuraPalta} alt="" className="pauta-figura-final" />
+              </div>
             </Seccion>
 
             {(pauta.recomendaciones.length > 0 || pauta.comentario) && (
@@ -423,7 +546,7 @@ export function PautaPaciente({ paciente, fecha, edadMeses, semanaEmbarazo, dato
                   </div>
                 ))}
               </Stack>
-              <TablaAlimentos titulo="Alimentos equivalentes a 1 CER" filas={EQUIVALENTES_CER} />
+              <TablaAlimentos titulo="Alimentos equivalentes a 1 CER" filas={EQUIVALENTES_CER} macro="Carbohidratos" />
               <List size="sm" mt="md" spacing={4}>
                 {RECOMENDACIONES_GENERALES.map((t) => (
                   <List.Item key={t}>{t}</List.Item>
@@ -438,8 +561,31 @@ export function PautaPaciente({ paciente, fecha, edadMeses, semanaEmbarazo, dato
             <Seccion titulo="Tu control de hoy">
               {encabezado}
               <ControlDeHoy datos={datos} anterior={anterior?.datos ?? null} paciente={paciente} fecha={fecha} semanaEmbarazo={semanaEmbarazo} />
-              {evolucion.length >= 2 && <EvolucionPeso puntos={evolucion} />}
             </Seccion>
+            {/* Mismos informes que las pestañas Pentacompartimental y Bicompartimental: datos, gráficos y evolución. */}
+            <div className="pauta-salto">
+              <InformePentacompartimental
+                datos={datos}
+                paciente={paciente}
+                fecha={fecha}
+                edadMeses={edadMeses}
+                semanaEmbarazo={semanaEmbarazo}
+                enfermedades={enfermedades}
+                evolucion={evolucion}
+              />
+            </div>
+            <div className="pauta-salto">
+              <InformeBicompartimental
+                datos={datos}
+                paciente={paciente}
+                fecha={fecha}
+                edadMeses={edadMeses}
+                semanaEmbarazo={semanaEmbarazo}
+                enfermedades={enfermedades}
+                evolucion={evolucion}
+                ocultarAntecedentes
+              />
+            </div>
           </Stack>
         </>
       )}
@@ -458,12 +604,52 @@ const Dato = ({ titulo, children }: { titulo: string; children: ReactNode }) => 
   </div>
 )
 
-function TablaAlimentos({ titulo, filas }: { titulo: string; filas: [string, string][] }) {
+/** Escala de color de la orina: 8 tonos numerados y qué significa cada tramo (#65). */
+function ColorOrina() {
   return (
-    <Table withTableBorder mt="sm" className="pauta-bloque">
+    <div className="pauta-bloque">
+      <Text size="sm" fw={600} mt="sm" mb={4}>
+        Compara el color de tu orina
+      </Text>
+      <Group gap={0} wrap="nowrap">
+        {COLORES_ORINA.map((color, i) => (
+          <div key={color} style={{ flex: 1, background: color, border: '1px solid #ddd', padding: '6px 0', textAlign: 'center' }}>
+            <Text size="xs" fw={600} c="#5a4a1a">
+              {i + 1}
+            </Text>
+          </div>
+        ))}
+      </Group>
+      <Group gap={0} wrap="nowrap" mt={2}>
+        {LECTURA_ORINA.map(([desde, hasta, lectura]) => (
+          <Text key={desde} size="xs" ta="center" style={{ flex: hasta - desde + 1 }}>
+            {desde}–{hasta}: {lectura}
+          </Text>
+        ))}
+      </Group>
+    </div>
+  )
+}
+
+/** enColumnas: margen abajo en vez de arriba, para que la primera tabla de cada columna parta alineada con la otra. */
+function TablaAlimentos({ titulo, filas, macro, enColumnas }: { titulo: string; filas: [string, string][]; macro?: Macro; enColumnas?: boolean }) {
+  const color = macro ? COLOR_MACRO[macro] : null
+  return (
+    // En columnas puede seguir en la otra columna o página (sin cortar filas), para no dejar huecos.
+    <Table withTableBorder mt={enColumnas ? 0 : 'sm'} mb={enColumnas ? 'sm' : 0} className={enColumnas ? undefined : 'pauta-bloque'}>
       <Table.Thead>
-        <Table.Tr>
-          <Table.Th>{titulo}</Table.Th>
+        <Table.Tr bg={color ? `${color}.0` : undefined}>
+          <Table.Th c={color ? `${color}.8` : undefined}>
+            <Group gap={6} wrap="nowrap">
+              {titulo}
+              {/* Misma letra que el título (en mayúsculas condensadas y tamaño xs no se leía bien). */}
+              {color && (
+                <Badge size="sm" color={color} tt="none" style={{ flexShrink: 0 }}>
+                  {macro}
+                </Badge>
+              )}
+            </Group>
+          </Table.Th>
           <Table.Th>1 porción</Table.Th>
         </Table.Tr>
       </Table.Thead>
@@ -476,7 +662,7 @@ function TablaAlimentos({ titulo, filas }: { titulo: string; filas: [string, str
             </Table.Tr>
           ) : (
             <Table.Tr key={alimento}>
-              <Table.Td colSpan={2} fw={600}>
+              <Table.Td colSpan={2} fw={700} fz="xs" c={color ? `${color}.7` : undefined}>
                 {alimento}
               </Table.Td>
             </Table.Tr>
@@ -555,17 +741,3 @@ function ControlDeHoy({
   )
 }
 
-function EvolucionPeso({ puntos }: { puntos: PuntoEvolucion[] }) {
-  const comp = puntos.map((p) => composicion(p.datos))
-  const paneles = [
-    panel('Peso', 'blue.6', puntos.map((p) => p.datos.pesoKg)),
-    panel(comp.at(-1)?.nombreGrasa ?? 'Masa grasa', 'yellow.6', comp.map((c) => c?.grasa.kg ?? null)),
-    panel('Masa muscular', 'red.6', comp.map((c) => c?.musculo.kg ?? null))
-  ]
-  return (
-    <Stack gap="xs" mt="md">
-      <Title order={4}>Evolución por control</Title>
-      <EvolucionPorSerie fechas={puntos.map((p) => p.fecha)} paneles={paneles} />
-    </Stack>
-  )
-}

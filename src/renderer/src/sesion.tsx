@@ -5,13 +5,18 @@ import { useState } from 'react'
 import { entradas } from '../../shared/contratos'
 import { llamar, validarCon } from './api'
 import { fechaCL } from './formato'
+import logo from '../../../blob-icon-pack/blob-logo.svg'
 
+/** Tarjeta de las pantallas de acceso, con el logo de Blob centrado encima. */
 function Caja({ children, ancho = 460 }: { children: React.ReactNode; ancho?: number }) {
   return (
     <Center mih="100vh" py="xl">
-      <Paper withBorder shadow="sm" p="xl" w={ancho}>
-        <Stack>{children}</Stack>
-      </Paper>
+      <Stack align="center" gap="lg">
+        <img src={logo} alt="Blob" width={140} height={140} />
+        <Paper withBorder shadow="sm" p="xl" w={ancho}>
+          <Stack>{children}</Stack>
+        </Paper>
+      </Stack>
     </Center>
   )
 }
@@ -68,7 +73,7 @@ export function PrimeraVez() {
           <TextInput label="Nombre del profesional" {...form.getInputProps('nombreProfesional')} />
           <PasswordInput label="Contraseña" description="Mínimo 8 caracteres" {...form.getInputProps('contrasena')} />
           <PasswordInput label="Repetir contraseña" {...form.getInputProps('repetir')} />
-          {configurar.error && <Alert color="red">{configurar.error.message}</Alert>}
+          {configurar.error && <Alert color="peligro">{configurar.error.message}</Alert>}
           <Button type="submit" loading={configurar.isPending}>Crear base de datos</Button>
           <Anchor component="button" type="button" size="sm" onClick={() => setRestaurando(true)}>
             ¿Viene de otro equipo? Restaurar un respaldo
@@ -116,7 +121,7 @@ export function Desbloqueo({ alAbrir }: { alAbrir?: () => void }) {
     <Caja>
       <form onSubmit={form.onSubmit((v) => desbloquear.mutate(v))}>
         <Stack>
-          <Title order={3}>Sistema Nutri</Title>
+          <Title order={3}>Ingresar</Title>
           {alAbrir && <Text size="sm" c="dimmed">Se bloqueó por inactividad. Lo que no había guardado sigue en pantalla.</Text>}
           <PasswordInput
             label="Contraseña"
@@ -131,7 +136,7 @@ export function Desbloqueo({ alAbrir }: { alAbrir?: () => void }) {
               {...form.getInputProps('recordar', { type: 'checkbox' })}
             />
           )}
-          {desbloquear.error && <Alert color="red">{desbloquear.error.message}</Alert>}
+          {desbloquear.error && <Alert color="peligro">{desbloquear.error.message}</Alert>}
           <Button type="submit" loading={desbloquear.isPending}>Abrir</Button>
           {!alAbrir && (
             <Anchor component="button" type="button" size="sm" onClick={() => setRestaurando(true)}>
@@ -189,8 +194,8 @@ export function RestaurarRespaldo({ conConfigurada = false }: { conConfigurada?:
           </Text>
         )}
       </Group>
-      {elegir.error && <Alert color="red">{elegir.error.message}</Alert>}
-      {lista.error && <Alert color="red">{lista.error.message}</Alert>}
+      {elegir.error && <Alert color="peligro">{elegir.error.message}</Alert>}
+      {lista.error && <Alert color="peligro">{lista.error.message}</Alert>}
       {lista.data && lista.data.respaldos.length === 0 && <Text size="sm">No hay respaldos en esta carpeta.</Text>}
       {lista.data && lista.data.respaldos.length > 0 && (
         <Radio.Group value={elegido} onChange={setElegido}>
@@ -224,8 +229,8 @@ export function RestaurarRespaldo({ conConfigurada = false }: { conConfigurada?:
             value={secreto}
             onChange={(e) => setSecreto(e.currentTarget.value)}
           />
-          {restaurar.error && <Alert color="red">{restaurar.error.message}</Alert>}
-          <Button color="red" disabled={!secreto} loading={restaurar.isPending} onClick={confirmar}>
+          {restaurar.error && <Alert color="peligro">{restaurar.error.message}</Alert>}
+          <Button color="peligro" disabled={!secreto} loading={restaurar.isPending} onClick={confirmar}>
             Restaurar este respaldo
           </Button>
         </>

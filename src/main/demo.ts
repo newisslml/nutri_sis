@@ -2,7 +2,8 @@
 // Se reconocen por el apellido terminado en "(prueba)" y se eliminan juntos. Las medidas son inventadas pero plausibles.
 import type { Medidas } from '../calculo/antropometria'
 import type { EstadoFisiologico } from '../calculo/gasto'
-import { controlGuardar, pacienteEntrada, pautaVacia, type BloqueRutina, type PacienteFormulario, type Recordatorio } from '../shared/contratos'
+import { citaGuardar, controlGuardar, pacienteEntrada, pautaVacia, type BloqueRutina, type PacienteFormulario, type Recordatorio } from '../shared/contratos'
+import * as citas from './citas'
 import * as controles from './controles'
 import type { DB } from './db'
 import * as pacientes from './pacientes'
@@ -244,6 +245,20 @@ export function crear(db: DB, profesionalId: number, predeterminado: controles.P
         )
       }
     }
+    // Citas para ver el calendario y sus avisos: hoy en unos 90 minutos, mañana y en una semana.
+    const ids = idsDePrueba(db)
+    const enHoraYMedia = new Date(Date.now() + 90 * 60_000)
+    const horaHoy = enHoraYMedia.getDate() === new Date().getDate() ? enHoraYMedia.toTimeString().slice(0, 5) : '23:30'
+    const agenda = [
+      [0, horaHoy, 'presencial', 'antropometrico'],
+      [-1, '10:00', 'online', 'nutricional'],
+      [-7, '16:30', 'presencial', 'nutricional']
+    ] as const
+    agenda.forEach(([diasAtras, hora, modalidad, tipo], i) => {
+      if (!ids[i]) return
+      const { objetivo, metas } = citas.sugerencia(db, ids[i])
+      citas.guardar(db, citaGuardar.parse({ pacienteId: ids[i], fecha: haceDias(diasAtras), hora, modalidad, tipo, objetivo, notas: metas }), profesionalId)
+    })
   })()
   return FICTICIOS.length
 }

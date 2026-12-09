@@ -1,6 +1,6 @@
 // Gráficos del informe antropométrico. Usan variables CSS de Mantine para seguir el modo claro y oscuro.
-import { ColorSwatch, Group, Paper, RingProgress, SimpleGrid, Stack, Text } from '@mantine/core'
-import type { PerfilPhantom } from '../../calculo/antropometria'
+import { ColorSwatch, Group, Paper, SimpleGrid, Stack, Text } from '@mantine/core'
+import type { PerfilPhantom, PliegueZona } from '../../calculo/antropometria'
 import type { Nivel } from '../../calculo/clasificacion'
 import { decimal, fechaCL, kilos, puntajeZ } from './formato'
 
@@ -9,17 +9,43 @@ export const colorCss = (c: string) => `var(--mantine-color-${c.replace('.', '-'
 export const COLOR_NIVEL: Record<Nivel, string> = { ok: 'green', atencion: 'yellow', riesgo: 'red' }
 
 export function Dona({ partes, centro }: { partes: { nombre: string; pct: number; color: string }[]; centro: string }) {
+  // SVG propio: el RingProgress de Mantine se recortaba dentro de los Group/Stack del informe.
+  const TAM = 190
+  const GROSOR = 26
+  const R = (TAM - GROSOR) / 2
+  const C = 2 * Math.PI * R
+  const total = partes.reduce((s, p) => s + Math.max(0, p.pct), 0) || 1
+  let acumulado = 0
   return (
-    <RingProgress
-      size={190}
-      thickness={26}
-      sections={partes.map((p) => ({ value: Math.max(0, p.pct), color: p.color, tooltip: `${p.nombre}: ${decimal(p.pct)} %` }))}
-      label={
-        <Text ta="center" size="sm" fw={600}>
+    <div className="grafico" style={{ position: 'relative', width: TAM, height: TAM, flex: '0 0 auto' }}>
+      <svg width={TAM} height={TAM} viewBox={`0 0 ${TAM} ${TAM}`} role="img" aria-label={partes.map((p) => `${p.nombre} ${decimal(p.pct)} %`).join(', ')}>
+        <g transform={`rotate(-90 ${TAM / 2} ${TAM / 2})`}>
+          {partes.map((p) => {
+            const largo = (Math.max(0, p.pct) / total) * C
+            const desplazamiento = -acumulado
+            acumulado += largo
+            return (
+              <circle
+                key={p.nombre}
+                cx={TAM / 2}
+                cy={TAM / 2}
+                r={R}
+                fill="none"
+                stroke={colorCss(p.color)}
+                strokeWidth={GROSOR}
+                strokeDasharray={`${largo} ${C - largo}`}
+                strokeDashoffset={desplazamiento}
+              />
+            )
+          })}
+        </g>
+      </svg>
+      <div style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+        <Text size="sm" fw={600}>
           {centro}
         </Text>
-      }
-    />
+      </div>
+    </div>
   )
 }
 
@@ -31,7 +57,7 @@ export function BarraClasificacion(p: { valor: number; desde: number; hasta: num
   const rango = (i: number) =>
     i === 0 ? `< ${decimal(p.cortes[0])}` : i === p.cortes.length ? `≥ ${decimal(p.cortes[i - 1])}` : `${decimal(p.cortes[i - 1])} – ${decimal(p.cortes[i])}`
   return (
-    <div>
+    <div className="grafico">
       <div style={{ position: 'relative', height: 42 }}>
         <Text size="xs" fw={700} style={{ position: 'absolute', left: pos(p.valor), top: 0, transform: 'translateX(-50%)', whiteSpace: 'nowrap' }}>
           {decimal(p.valor)} %
@@ -77,10 +103,10 @@ const FILA_Z = { display: 'grid', gridTemplateColumns: '170px 1fr 56px', alignIt
 /** Un punto por medida sobre una escala de −4 a +4 desviaciones estándar; la franja central es ±1. Centrado y angosto, para leerlo de un vistazo. */
 export function GraficoPhantom({ grupos }: { grupos: PerfilPhantom }) {
   return (
-    <Stack gap="md" w="100%" maw={640} mx="auto">
+    <Stack className="grafico" gap="xs" w="100%" maw={360} mx="auto">
       <div style={FILA_Z}>
         <span />
-        <div style={{ position: 'relative', height: 16 }}>
+        <div style={{ position: 'relative', height: 14 }}>
           {MARCAS_Z.map((v) => (
             <Text key={v} size="xs" c="dimmed" style={{ position: 'absolute', left: posZ(v), transform: 'translateX(-50%)' }}>
               {v > 0 ? `+${v}` : v}
@@ -90,17 +116,17 @@ export function GraficoPhantom({ grupos }: { grupos: PerfilPhantom }) {
         <span />
       </div>
       {grupos.map((g) => (
-        <Stack gap={4} key={g.titulo}>
-          <Text size="xs" fw={700} tt="uppercase" c="dimmed">
+        <Stack gap={0} key={g.titulo}>
+          <Text size="xs" fw={700} tt="uppercase" c="dimmed" lh={1.2} mt={4}>
             {g.titulo}
           </Text>
           {g.puntos.map((p) => {
             const fuera = Math.abs(p.z) > 2
             return (
               <div key={p.nombre} style={FILA_Z}>
-                <Text size="sm">{p.nombre}</Text>
-                <div style={{ position: 'relative', height: 22 }}>
-                  <div style={{ position: 'absolute', left: posZ(-1), width: '25%', top: 0, bottom: 0, background: 'var(--mantine-primary-color-light)' }} />
+                <Text size="xs" lh={1}>{p.nombre}</Text>
+                <div style={{ position: 'relative', height: 13 }}>
+                  <div style={{ position: 'absolute', left: posZ(-1), width: '25%', top: 0, bottom: 0, background: 'var(--mantine-color-violeta-light)' }} />
                   {MARCAS_Z.map((v) => (
                     <div
                       key={v}
@@ -120,21 +146,55 @@ export function GraficoPhantom({ grupos }: { grupos: PerfilPhantom }) {
                       position: 'absolute',
                       left: posZ(p.z),
                       top: '50%',
-                      width: 12,
-                      height: 12,
+                      width: 10,
+                      height: 10,
                       borderRadius: '50%',
                       transform: 'translate(-50%, -50%)',
-                      background: fuera ? colorCss('red.6') : 'var(--mantine-primary-color-filled)',
+                      background: fuera ? colorCss('red.6') : 'var(--mantine-color-violeta-filled)',
                       border: '2px solid var(--mantine-color-body)'
                     }}
                   />
                 </div>
-                <Text size="sm" ta="right" fw={600} c={fuera ? 'red' : undefined}>
+                <Text size="xs" lh={1} ta="right" fw={600} c={fuera ? 'red' : undefined}>
                   {puntajeZ(p.z)}
                 </Text>
               </div>
             )
           })}
+        </Stack>
+      ))}
+    </Stack>
+  )
+}
+
+/** Pliegues por zona en barras horizontales, con escala común (mínimo 30 mm) para comparar zonas entre sí. */
+export function GraficoPliegues({ zonas }: { zonas: PliegueZona }) {
+  const max = Math.max(30, Math.ceil(Math.max(0, ...zonas.flatMap((z) => z.sitios.map((s) => s.mm))) / 5) * 5)
+  return (
+    <Stack className="grafico" gap="xs" w="100%" maw={360} mx="auto">
+      {zonas.map((z) => (
+        <Stack gap={2} key={z.zona}>
+          <Group justify="space-between">
+            <Text size="xs" fw={700} tt="uppercase" c="dimmed" lh={1.2}>
+              {z.zona}
+            </Text>
+            <Text size="xs" c="dimmed" lh={1.2}>
+              Σ {decimal(z.total)} mm
+            </Text>
+          </Group>
+          {z.sitios.map((s) => (
+            <div key={s.nombre} style={FILA_Z}>
+              <Text size="xs" lh={1}>
+                {s.nombre}
+              </Text>
+              <div style={{ position: 'relative', height: 13, background: 'var(--mantine-color-default-border)', borderRadius: 2 }}>
+                <div style={{ position: 'absolute', left: 0, top: 0, bottom: 0, width: `${(s.mm / max) * 100}%`, borderRadius: 2, background: 'var(--mantine-color-violeta-filled)' }} />
+              </div>
+              <Text size="xs" lh={1} ta="right" fw={600}>
+                {decimal(s.mm)} mm
+              </Text>
+            </div>
+          ))}
         </Stack>
       ))}
     </Stack>
@@ -167,7 +227,7 @@ const TRIANGULO_SOMA =
 export function Somatocarta({ x, y }: { x: number; y: number }) {
   const texto = { fill: 'var(--mantine-color-dimmed)', fontSize: 10 }
   return (
-    <svg viewBox={`0 0 ${SOMA_W} ${SOMA_H}`} role="img" aria-label={`Somatocarta, x ${decimal(x)}, y ${decimal(y)}`} style={{ width: '100%', maxWidth: 360 }}>
+    <svg className="grafico" viewBox={`0 0 ${SOMA_W} ${SOMA_H}`} role="img" aria-label={`Somatocarta, x ${decimal(x)}, y ${decimal(y)}`} style={{ width: '100%', maxWidth: 360 }}>
       {rango(-8, 8, 2).map((v) => (
         <line key={`x${v}`} x1={somaPx(v)} x2={somaPx(v)} y1={somaPy(SOMA_Y[1])} y2={somaPy(SOMA_Y[0])} stroke={v === 0 ? 'var(--mantine-color-dimmed)' : 'var(--mantine-color-default-border)'} />
       ))}
@@ -206,9 +266,13 @@ export function Somatocarta({ x, y }: { x: number; y: number }) {
   )
 }
 
-export type SerieEvolucion = { nombre: string; color: string; valores: (number | null)[] }
-/** Un gráfico de la evolución: una o más líneas en la misma unidad, con su paso de eje. */
-export type PanelEvolucion = { titulo: string; unidad: string; paso: number; series: SerieEvolucion[] }
+/** `grupo`: subtítulo bajo el que va la serie cuando el panel es por filas (la zona de un pliegue). */
+export type SerieEvolucion = { nombre: string; color: string; valores: (number | null)[]; grupo?: string }
+/**
+ * Un gráfico de la evolución: una o más líneas en la misma unidad, con su paso de eje.
+ * `filas`: una fila por serie en vez de todas las líneas juntas, para cuando son muchas y se confunden (pliegues).
+ */
+export type PanelEvolucion = { titulo: string; unidad: string; paso: number; series: SerieEvolucion[]; filas?: boolean }
 const [EV_W, EV_H, EV_IZQ, EV_DER, EV_ARR, EV_ABA] = [320, 220, 34, 32, 22, 34]
 
 /** Panel de una sola línea; por omisión en kg y con el eje de 10 en 10. */
@@ -237,7 +301,7 @@ export function GraficoEvolucion({ fechas, series, unidad = 'kg', paso = 10 }: {
   const cadaCuantas = Math.ceil(fechas.length / 4)
   const texto = { fill: 'var(--mantine-color-dimmed)', fontSize: 11 }
   return (
-    <svg viewBox={`0 0 ${EV_W} ${EV_H}`} role="img" aria-label="Evolución por control" style={{ width: '100%' }}>
+    <svg className="grafico" viewBox={`0 0 ${EV_W} ${EV_H}`} role="img" aria-label="Evolución por control" style={{ width: '100%' }}>
       {marcas.map((m) => (
         <g key={m}>
           <line x1={EV_IZQ} x2={EV_W - EV_DER} y1={py(m)} y2={py(m)} stroke="var(--mantine-color-default-border)" />
@@ -289,7 +353,9 @@ export function EvolucionPorSerie({ fechas, paneles }: { fechas: string[]; panel
               {p.unidad && ` (${p.unidad})`}
             </Text>
           </Group>
-          {p.series.length > 1 && (
+          {p.filas ? (
+            <FilasEvolucion fechas={fechas} series={p.series} unidad={p.unidad} />
+          ) : p.series.length > 1 && (
             <Group gap="xs" mb={4}>
               {p.series.map((s) => (
                 <Group gap={4} key={s.nombre} wrap="nowrap">
@@ -299,7 +365,7 @@ export function EvolucionPorSerie({ fechas, paneles }: { fechas: string[]; panel
               ))}
             </Group>
           )}
-          {p.series.some((s) => s.valores.some((v) => v !== null)) ? (
+          {p.filas ? null : p.series.some((s) => s.valores.some((v) => v !== null)) ? (
             <GraficoEvolucion fechas={fechas} series={p.series} unidad={p.unidad} paso={p.paso} />
           ) : (
             <Text size="sm" c="dimmed">
@@ -309,5 +375,84 @@ export function EvolucionPorSerie({ fechas, paneles }: { fechas: string[]; panel
         </Paper>
       ))}
     </SimpleGrid>
+  )
+}
+
+const [MINI_W, MINI_H, MINI_M] = [120, 26, 5]
+const FILA_EV = { display: 'grid', gridTemplateColumns: '88px 1fr 40px 50px', alignItems: 'center', gap: 6 }
+
+/** Minigráfico de una serie con su propia escala, para que se vea si sube o baja; el último control, más grande. */
+function MiniLinea({ fechas, s, unidad }: { fechas: string[]; s: SerieEvolucion; unidad: string }) {
+  const vs = s.valores.filter((v) => v !== null)
+  const [min, max] = [Math.min(...vs), Math.max(...vs)]
+  const px = (i: number) => MINI_M + (fechas.length === 1 ? 0.5 : i / (fechas.length - 1)) * (MINI_W - 2 * MINI_M)
+  const py = (v: number) => (max === min ? MINI_H / 2 : MINI_M + (1 - (v - min) / (max - min)) * (MINI_H - 2 * MINI_M))
+  const ultimo = s.valores.findLastIndex((v) => v !== null)
+  const d = s.valores.reduce<string>((acc, v, i) => (v === null ? acc : `${acc}${i > 0 && s.valores[i - 1] !== null ? 'L' : 'M'}${px(i)} ${py(v)}`), '')
+  return (
+    <svg viewBox={`0 0 ${MINI_W} ${MINI_H}`} role="img" aria-label={`${s.nombre} por control`} style={{ width: '100%', maxHeight: MINI_H }}>
+      <g stroke={colorCss(s.color)} fill={colorCss(s.color)}>
+        <path d={d} fill="none" strokeWidth={2} strokeLinejoin="round" />
+        {s.valores.map((v, i) =>
+          v === null ? null : (
+            <circle key={i} cx={px(i)} cy={py(v)} r={i === ultimo ? 3.5 : 2} stroke="none">
+              <title>{`${s.nombre} · ${fechaCL(fechas[i])}: ${decimal(v)} ${unidad}`}</title>
+            </circle>
+          )
+        )}
+      </g>
+    </svg>
+  )
+}
+
+/** Una fila por serie (agrupadas por `grupo`): minigráfico, último valor y cambio contra el control anterior medido. */
+function FilasEvolucion({ fechas, series, unidad }: { fechas: string[]; series: SerieEvolucion[]; unidad: string }) {
+  const medidas = series.filter((s) => s.valores.some((v) => v !== null))
+  if (!medidas.length)
+    return (
+      <Text size="sm" c="dimmed">
+        Sin medidas en estos controles.
+      </Text>
+    )
+  return (
+    <Stack gap={2}>
+      <div style={FILA_EV}>
+        <span />
+        <span />
+        <Text size="xs" c="dimmed" ta="right">
+          Último
+        </Text>
+        <Text size="xs" c="dimmed" ta="right">
+          vs anterior
+        </Text>
+      </div>
+      {medidas.map((s, i) => {
+        const vs = s.valores.filter((v) => v !== null)
+        const [anterior, ultimo] = [vs.at(-2), vs.at(-1)!]
+        const cambio = anterior === undefined ? null : Math.round((ultimo - anterior) * 10) / 10
+        return (
+          <div key={s.nombre}>
+            {s.grupo && s.grupo !== medidas[i - 1]?.grupo && (
+              <Text size="xs" fw={700} c="dimmed" tt="uppercase" mt={i ? 4 : 0}>
+                {s.grupo}
+              </Text>
+            )}
+            <div style={FILA_EV}>
+              <Text size="xs">{s.nombre}</Text>
+              <MiniLinea fechas={fechas} s={s} unidad={unidad} />
+              <Text size="xs" fw={600} ta="right">
+                {decimal(ultimo)}
+              </Text>
+              <Text size="xs" ta="right" fw={600}>
+                {cambio === null ? '—' : cambio === 0 ? '= 0' : `${cambio < 0 ? '▼' : '▲'} ${decimal(Math.abs(cambio))}`}
+              </Text>
+            </div>
+          </div>
+        )
+      })}
+      <Text size="xs" c="dimmed" mt={4}>
+        Cada línea con su propia escala: muestra si el pliegue sube o baja. ▼ bajó · ▲ subió, en {unidad}.
+      </Text>
+    </Stack>
   )
 }

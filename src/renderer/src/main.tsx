@@ -1,4 +1,5 @@
 import '@mantine/core/styles.css'
+import './tema.css'
 import {
   ActionIcon,
   Anchor,
@@ -6,36 +7,67 @@ import {
   Box,
   Center,
   createTheme,
+  type CSSVariablesResolver,
+  type MantineThemeOverride,
   Group,
   Loader,
   MantineProvider,
+  mergeThemeOverrides,
   SegmentedControl,
+  Tabs,
   Title,
   Tooltip,
   useComputedColorScheme,
   useMantineColorScheme
 } from '@mantine/core'
 import { QueryClient, QueryClientProvider, useQuery, useQueryClient } from '@tanstack/react-query'
-import { StrictMode, useEffect, useRef, useState } from 'react'
+import { StrictMode, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { HashRouter, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router'
 import { confirmarSalida, llamar } from './api'
+import { PantallaCalendario, useAvisosCitas } from './calendario'
 import { PantallaConfiguracion } from './configuracion'
 import { PantallaControl } from './controles'
 import { Brillo, Candado, Casa, Engranaje, Luna } from './iconos'
 import { FichaPaciente, Inicio, ListaPacientes } from './pacientes'
+import { PALETAS, usePaleta, VIOLETA, type NombrePaleta } from './paletas'
+import logo from '../../../blob nav/blob-logo.svg' // ícono del nav; el login usa el de blob-icon-pack
 import { Desbloqueo, PrimeraVez } from './sesion'
 
-// Violeta del diseño en Figma (#6359FF, tono 5) como color principal de botones, switches, casillas y pestañas.
-// El tono 6, el que usa Mantine, es apenas más oscuro para que el texto contraste ≥ 4,5:1 (WCAG AA) en blanco sobre
-// violeta y en violeta sobre su fondo claro (variante "light").
-const tema = createTheme({
-  primaryColor: 'violeta',
-  colors: {
-    violeta: ['#EFEEFF', '#DDDBFF', '#B9B4FF', '#938CFF', '#766DFB', '#6359FF', '#564CF2', '#4A40DD', '#4338CA', '#362DA6']
-  },
-  components: { SegmentedControl: SegmentedControl.extend({ defaultProps: { color: 'violeta' } }) }
-})
+// Tema de la paleta elegida (paletas.ts). Violeta queda siempre aparte: es el color fijo de los gráficos (graficos.tsx).
+const temaDe = (nombre: NombrePaleta) =>
+  mergeThemeOverrides(
+    createTheme({
+      primaryColor: 'principal',
+      colors: { ...PALETAS[nombre].colores, violeta: VIOLETA },
+      other: { paleta: nombre, inicio: PALETAS[nombre].inicio },
+      components: {
+        SegmentedControl: SegmentedControl.extend({ defaultProps: { color: 'principal' } }),
+        Tabs: Tabs.extend({ defaultProps: { color: 'acento' } }) // la pestaña activa se marca con el acento
+      }
+    }),
+    (PALETAS[nombre] as { tema?: MantineThemeOverride }).tema ?? {}
+  )
+const variablesCss: CSSVariablesResolver = (tema) => ({ variables: {}, ...PALETAS[tema.other.paleta as NombrePaleta].css })
+
+function Raiz() {
+  const [paleta] = usePaleta()
+  const tema = useMemo(() => temaDe(paleta), [paleta])
+  // tema.css ajusta componentes según la paleta con [data-paleta]; antes de pintar, para que no parpadee.
+  useLayoutEffect(() => {
+    document.documentElement.dataset.paleta = paleta
+  }, [paleta])
+  return (
+    <MantineProvider theme={tema} cssVariablesResolver={variablesCss}>
+      <QueryClientProvider client={clienteConsultas}>
+        <HashRouter>
+          <App />
+        </HashRouter>
+      </QueryClientProvider>
+    </MantineProvider>
+  )
+}
+const clienteConsultas = new QueryClient({ defaultOptions: { queries: { retry: false } } })
 
 const ACTIVIDAD = ['mousemove', 'mousedown', 'keydown', 'wheel', 'touchstart'] as const
 
@@ -69,6 +101,7 @@ function App() {
     await llamar('sesion.bloquear', undefined)
     setInactiva(true)
   })
+  useAvisosCitas(abierta && !inactiva) // avisos de Windows de las consultas de hoy (calendario.tsx)
   const navegar = useNavigate()
   const { pathname } = useLocation()
   const { toggleColorScheme } = useMantineColorScheme()
@@ -92,7 +125,7 @@ function App() {
     <>
     {/* Capa fija sobre todo, también sobre los modales abiertos (van en un portal fuera de la pantalla oculta). */}
     {inactiva && (
-      <Box pos="fixed" inset={0} bg="var(--mantine-color-body)" style={{ zIndex: 1000, overflowY: 'auto' }}>
+      <Box pos="fixed" inset={0} bg="var(--fondo-app, var(--mantine-color-body))" style={{ zIndex: 1000, overflowY: 'auto' }}>
         <Desbloqueo alAbrir={alReabrir} />
       </Box>
     )}
@@ -100,7 +133,10 @@ function App() {
       <AppShell.Header>
         <Group h="100%" px="md" justify="space-between">
           <Anchor component="button" onClick={irAlInicio} c="inherit" underline="never">
-            <Title order={3}>Sistema Nutri</Title>
+            <Group gap={10} wrap="nowrap">
+              <img src={logo} alt="" width={38} height={38} />
+              <Title order={3}>Blob</Title>
+            </Group>
           </Anchor>
           <Group>
             {pathname !== '/' && (
@@ -143,6 +179,7 @@ function App() {
           <Route path="/pacientes/:id" element={<FichaPaciente />} />
           <Route path="/pacientes/:id/controles/:controlId" element={<PantallaControl />} />
           <Route path="/configuracion" element={<PantallaConfiguracion />} />
+          <Route path="/calendario" element={<PantallaCalendario />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </AppShell.Main>
@@ -153,12 +190,6 @@ function App() {
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <MantineProvider theme={tema}>
-      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-        <HashRouter>
-          <App />
-        </HashRouter>
-      </QueryClientProvider>
-    </MantineProvider>
+    <Raiz />
   </StrictMode>
 )

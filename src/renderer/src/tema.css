@@ -1,0 +1,116 @@
+/* Fondo de la página según la paleta (paletas.ts, --fondo-app); sin él, el de Mantine. Tarjetas, campos y encabezado
+   siguen con el suyo y resaltan sobre él. Solo en pantalla: el PDF (printToPDF con printBackground) sale en blanco. */
+@media screen {
+  :root body {
+    background-color: var(--fondo-app, var(--mantine-color-body));
+  }
+}
+
+/* Salvia y tomate: el estilo del sitio de Fabián (fabian-garrido-nutricion.vercel.app). main.tsx pone data-paleta en
+   <html>; colores, fuentes y bordes redondeados están en el tema (paletas.ts). Aquí lo que el tema no alcanza. */
+[data-paleta='salvia'] {
+  scrollbar-color: var(--mantine-color-salvia-4) transparent;
+  accent-color: var(--mantine-color-principal-6);
+}
+[data-paleta='salvia'] ::selection {
+  background: var(--mantine-color-salvia-4);
+  color: var(--mantine-color-tinta-6);
+}
+[data-paleta='salvia'] .mantine-Title-root {
+  text-transform: uppercase;
+  letter-spacing: -0.01em;
+}
+
+/* Botones como los del sitio: Barlow Condensed en mayúsculas; el secundario con borde de tinta que se rellena al pasar. */
+[data-paleta='salvia'] .mantine-Button-root {
+  font-family: var(--mantine-font-family-headings);
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+[data-paleta='salvia'] .mantine-Button-label {
+  font-size: 1.15em; /* la letra condensada se ve más chica */
+}
+[data-paleta='salvia'] .mantine-Button-root[data-variant='default'] {
+  border: 2px solid var(--mantine-color-text);
+  background: transparent;
+  color: var(--mantine-color-text);
+}
+@media (hover: hover) {
+  [data-paleta='salvia'] .mantine-Button-root[data-variant='default']:hover:not(:disabled, [data-disabled]) {
+    background: var(--mantine-color-text);
+    color: var(--fondo-app, var(--mantine-color-body));
+  }
+}
+
+/* Pestañas como los enlaces del menú del sitio: tinta suave y tinta la activa. */
+[data-paleta='salvia'] .mantine-Tabs-tab {
+  font-weight: 500;
+}
+[data-paleta='salvia'] .mantine-Tabs-tab:not([data-active]) {
+  color: var(--mantine-color-dimmed);
+}
+
+/* Tablas como las del sitio: línea de tinta bajo el encabezado. */
+[data-paleta='salvia'] .mantine-Table-thead .mantine-Table-th {
+  border-bottom: 2px solid var(--mantine-color-text);
+}
+
+/* Campos con borde de 1,5 px; al enfocarlos, el borde pasa a tinta. */
+[data-paleta='salvia'] .mantine-Input-input {
+  border-width: 1.5px;
+}
+[data-paleta='salvia'] .mantine-Input-input:is(:focus, :focus-within):not([data-error]) {
+  border-color: var(--mantine-color-text);
+}
+[data-paleta='salvia'] .mantine-Input-input::placeholder {
+  color: var(--mantine-color-dimmed);
+  opacity: 0.75;
+}
+
+/* Modo claro: encabezado crema translúcido como el menú del sitio, y fondo salvia suave en los selectores. */
+[data-paleta='salvia'][data-mantine-color-scheme='light'] .mantine-AppShell-header {
+  background: color-mix(in srgb, var(--fondo-app) 88%, transparent);
+  backdrop-filter: blur(10px);
+}
+[data-paleta='salvia'][data-mantine-color-scheme='light'] .mantine-SegmentedControl-root {
+  background-color: var(--mantine-color-salvia-1);
+}
+
+/* Navegación del control (controles.tsx): la sección abierta en tomate y las demás en oliva suave, para ubicarse. */
+[data-paleta='salvia'] .nav-secciones {
+  gap: 6px;
+}
+[data-paleta='salvia'] .nav-secciones::before {
+  display: none; /* sin la línea de las pestañas */
+}
+[data-paleta='salvia'] .nav-secciones .mantine-Tabs-tab {
+  margin: 0;
+  border: 0;
+  border-radius: 999px;
+  background: var(--mantine-color-salvia-3);
+  color: var(--mantine-color-tinta-6);
+  font-weight: 600;
+}
+[data-paleta='salvia'] .nav-secciones .mantine-Tabs-tab[data-active] {
+  background: var(--mantine-color-principal-6);
+  color: var(--mantine-color-white);
+}
+[data-paleta='salvia'][data-mantine-color-scheme='dark'] .nav-secciones .mantine-Tabs-tab:not([data-active]) {
+  background: var(--mantine-color-dark-5);
+  color: var(--mantine-color-dark-0);
+}
+@media (hover: hover) {
+  [data-paleta='salvia'] .nav-secciones .mantine-Tabs-tab:not([data-active]):hover {
+    background: var(--mantine-color-salvia-2);
+  }
+  [data-paleta='salvia'][data-mantine-color-scheme='dark'] .nav-secciones .mantine-Tabs-tab:not([data-active]):hover {
+    background: var(--mantine-color-dark-4);
+  }
+}
+
+/* Los gráficos (graficos.tsx) conservan sus líneas guía y textos grises de siempre: no toman el borde salvia ni el verde. */
+[data-paleta='salvia'][data-mantine-color-scheme='light'] .grafico {
+  --mantine-color-dimmed: var(--mantine-color-gray-6);
+  --mantine-color-default-border: var(--mantine-color-gray-4);
+}

@@ -131,7 +131,21 @@ const MIGRACIONES: (string | ((db: DB) => void))[] = [
   `ALTER TABLE paciente ADD COLUMN semanas_gestacion INTEGER; -- al nacer; bajo 37 las curvas usan la edad corregida
    ALTER TABLE paciente ADD COLUMN peso_nacer_g INTEGER;`,
   'ALTER TABLE control ADD COLUMN semana_embarazo INTEGER; -- semanas cumplidas de la gestación en curso, para la curva de Atalah',
-  'CREATE TABLE configuracion (clave TEXT PRIMARY KEY, valor TEXT NOT NULL); -- valor en JSON; claves y valores por defecto en shared/contratos.ts'
+  'CREATE TABLE configuracion (clave TEXT PRIMARY KEY, valor TEXT NOT NULL); -- valor en JSON; claves y valores por defecto en shared/contratos.ts',
+  // Calendario. Las citas no son ficha clínica: sin auditoría; se borran con el paciente.
+  `CREATE TABLE cita (
+     id INTEGER PRIMARY KEY,
+     paciente_id INTEGER NOT NULL REFERENCES paciente(id) ON DELETE CASCADE,
+     profesional_id INTEGER NOT NULL REFERENCES profesional(id),
+     fecha TEXT NOT NULL, -- AAAA-MM-DD
+     hora TEXT NOT NULL, -- HH:MM
+     modalidad TEXT NOT NULL CHECK (modalidad IN ('presencial', 'online')),
+     tipo TEXT NOT NULL CHECK (tipo IN ('nutricional', 'antropometrico')),
+     objetivo TEXT NOT NULL DEFAULT '',
+     notas TEXT NOT NULL DEFAULT '',
+     creado_en TEXT NOT NULL DEFAULT (datetime('now', 'localtime'))
+   );
+   CREATE INDEX cita_fecha ON cita (fecha, hora);`
 ]
 
 /** Registra en auditoría cada campo cuyo valor cambió, con quién y cuándo. */

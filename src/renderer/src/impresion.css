@@ -13,6 +13,38 @@
   display: none;
 }
 
+/* Personajes de la pauta: flotan a la derecha de la sección. El texto los rodea; tablas y grillas bajan hasta pasarlos,
+   para no angostarse ni quedar debajo de la imagen. */
+.pauta-figura {
+  float: right;
+  width: 130px;
+  height: 130px;
+  margin: 0 0 8px 12px;
+}
+.pauta-figura ~ :is(.mantine-Table-table, .mantine-SimpleGrid-root) {
+  clear: right;
+}
+/* En las secciones en columnas el personaje cierra la última columna, a la derecha y del mismo tamaño que los demás. */
+.pauta-figura-final {
+  display: block;
+  width: 130px;
+  height: 130px;
+  margin-left: auto;
+  break-inside: avoid;
+}
+/* Dos columnas que se llenan de arriba abajo: una tabla o lista corta no deja hueco bajo ella, como en una grilla.
+   Tablas y listas pueden seguir en la otra columna, pero sin cortar una fila o un ítem, y ningún encabezado queda solo. */
+.pauta-columnas {
+  columns: 2;
+  column-gap: var(--mantine-spacing-md);
+}
+.pauta-columnas :is(tr, li) {
+  break-inside: avoid;
+}
+.pauta-columnas :is(.pauta-subtitulo, thead) {
+  break-after: avoid;
+}
+
 @media print {
   /* Mantine mide todo en rem: bajar la fuente base achica la pauta completa y ahorra páginas. */
   html {
@@ -62,5 +94,16 @@
   .pauta-bloque,
   tr {
     break-inside: avoid;
+  }
+  /* Control antropométrico: un gráfico, tabla o tarjeta no se corta entre páginas; los títulos no quedan solos al pie. */
+  [data-informe='antropometrico'] .mantine-Paper-root,
+  [data-informe='antropometrico'] .mantine-Table-root,
+  [data-informe='antropometrico'] svg,
+  [data-informe='antropometrico'] tr {
+    break-inside: avoid;
+  }
+  [data-informe='antropometrico'] h3,
+  [data-informe='antropometrico'] h4 {
+    break-after: avoid;
   }
 }

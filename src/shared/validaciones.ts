@@ -31,6 +31,12 @@ export function hoyISO(): string {
   return new Date().toLocaleDateString('sv-SE')
 }
 
+/** Fecha ISO más n días, sin desfase por zona horaria. */
+export function sumarDias(iso: string, n: number): string {
+  const [a, m, d] = iso.split('-').map(Number)
+  return new Date(Date.UTC(a, m - 1, d + n)).toISOString().slice(0, 10)
+}
+
 /** Meses cumplidos a una fecha dada (ambas YYYY-MM-DD). */
 export function edadEnMeses(nacimiento: string, alDia: string): number {
   const [na, nm, nd] = nacimiento.split('-').map(Number)

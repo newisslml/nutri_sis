@@ -1,4 +1,5 @@
 import type { ExportacionPaciente, Paciente, PacienteGuardar, PacienteResumen, Perfil } from '../shared/contratos'
+import * as citas from './citas'
 import * as controles from './controles'
 import { auditar, type DB } from './db'
 
@@ -89,6 +90,7 @@ export function exportar(db: DB, id: number): ExportacionPaciente {
     generado: new Date().toISOString(),
     paciente,
     controles: ids.map((c) => controles.obtener(db, c)),
+    citas: citas.dePaciente(db, id),
     auditoria: db
       .prepare(
         `SELECT fecha, tabla, registro_id AS registroId, campo, valor_anterior AS valorAnterior, valor_nuevo AS valorNuevo
@@ -99,7 +101,7 @@ export function exportar(db: DB, id: number): ExportacionPaciente {
 }
 
 /**
- * Elimina al paciente a su pedido: ficha, controles con sus rutinas e historial de cambios, sobrescritos en el archivo (secure_delete).
+ * Elimina al paciente a su pedido: ficha, controles con sus rutinas, citas e historial de cambios, sobrescritos en el archivo (secure_delete).
  * En auditoría queda solo que se eliminó, quién y cuándo, sin sus datos. Los respaldos anteriores los conservan hasta que roten.
  */
 export function eliminar(db: DB, id: number, profesionalId: number): void {
@@ -108,6 +110,7 @@ export function eliminar(db: DB, id: number, profesionalId: number): void {
     const n = db.prepare('SELECT count(*) FROM control WHERE paciente_id = ?').pluck().get(id) as number
     db.prepare(`DELETE FROM auditoria WHERE ${SU_AUDITORIA}`).run({ id })
     db.prepare('DELETE FROM control WHERE paciente_id = ?').run(id) // rutina_bloque se borra en cascada
+    db.prepare('DELETE FROM cita WHERE paciente_id = ?').run(id) // también en cascada; explícito para no depender de foreign_keys
     db.prepare('DELETE FROM paciente WHERE id = ?').run(id)
     db.prepare(
       `INSERT INTO auditoria (tabla, registro_id, profesional_id, campo, valor_anterior, valor_nuevo) VALUES ('paciente', ?, ?, 'eliminado a pedido', ?, NULL)`

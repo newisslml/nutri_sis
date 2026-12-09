@@ -125,7 +125,7 @@ export function ListaControles({ pacienteId }: { pacienteId: number }) {
           Nuevo control
         </Button>
       </Group>
-      {crear.error && <Alert color="red">{crear.error.message}</Alert>}
+      {crear.error && <Alert color="peligro">{crear.error.message}</Alert>}
       {lista.data?.length === 0 && <Text c="dimmed">Sin controles todavía.</Text>}
       {!!lista.data?.length && (
         <Timeline active={lista.data.length - 1} bulletSize={14} lineWidth={2}>
@@ -171,7 +171,7 @@ export function PantallaControl() {
   const actividades = useQuery({ queryKey: ['met'], queryFn: () => llamar('catalogos.met', undefined), staleTime: Infinity })
 
   const error = control.error ?? paciente.error ?? actividades.error
-  if (error) return <Alert color="red">{error.message}</Alert>
+  if (error) return <Alert color="peligro">{error.message}</Alert>
   if (!control.data || !paciente.data || !actividades.data) return <Loader />
   return <EditorControl key={control.data.id} inicial={control.data} paciente={paciente.data} actividades={actividades.data} />
 }
@@ -351,7 +351,7 @@ function EditorControl({ inicial, paciente, actividades }: { inicial: Control; p
           {!inicial.gasto && (
             <Button
               variant="subtle"
-              color="red"
+              color="peligro"
               loading={descartar.isPending}
               onClick={() => window.confirm('¿Descartar este control? Aún no tiene datos guardados.') && descartar.mutate()}
             >
@@ -366,13 +366,13 @@ function EditorControl({ inicial, paciente, actividades }: { inicial: Control; p
           </Button>
         </Group>
       </Group>
-      {(guardar.error ?? descartar.error) && <Alert color="red">{(guardar.error ?? descartar.error)!.message}</Alert>}
+      {(guardar.error ?? descartar.error) && <Alert color="peligro">{(guardar.error ?? descartar.error)!.message}</Alert>}
 
       <Grid>
         <Grid.Col span={{ base: 12, lg: anchoCompleto ? 12 : 8 }}>
           <Stack>
             <Tabs value={pestana} onChange={setPestana} variant="outline">
-              <Tabs.List data-no-imprimir>
+              <Tabs.List data-no-imprimir className="nav-secciones">
                 <Tabs.Tab value="rutina">Rutina y gasto</Tabs.Tab>
                 <Tabs.Tab value="antropometria">Antropometría</Tabs.Tab>
                 <Tabs.Tab value="penta">Pentacompartimental</Tabs.Tab>
@@ -415,6 +415,7 @@ function EditorControl({ inicial, paciente, actividades }: { inicial: Control; p
                   semanaEmbarazo={b.semanaEmbarazo}
                   datos={datosAntropometria}
                   evolucion={evolucion}
+                  enfermedades={b.enfermedades}
                   pauta={b.pauta}
                   requerimientos={requerimientos}
                   sinGuardar={!sinCambios}
@@ -881,7 +882,7 @@ function EditorControl({ inicial, paciente, actividades }: { inicial: Control; p
                 </Badge>
               )}
             </Group>
-            {!congelado && calculo.error && <Alert color="red">{calculo.error}</Alert>}
+            {!congelado && calculo.error && <Alert color="peligro">{calculo.error}</Alert>}
             {r && (
               <Stack gap="sm">
                 <Text>

@@ -1,5 +1,6 @@
 import {
   Alert,
+  Badge,
   Button,
   Center,
   Checkbox,
@@ -17,7 +18,8 @@ import {
   Textarea,
   TextInput,
   Title,
-  useComputedColorScheme
+  useComputedColorScheme,
+  useMantineTheme
 } from '@mantine/core'
 import { useForm } from '@mantine/form'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -40,7 +42,9 @@ import {
 import { edadEnAnios, edadEnMeses, hoyISO } from '../../shared/validaciones'
 import { llamar, useCambiosPendientes, validarCon } from './api'
 import { ListaControles } from './controles'
-import { Grupo, UsuarioMas } from './iconos'
+import { useCitasDeHoy } from './calendario'
+import { Calendario, Grupo, UsuarioMas } from './iconos'
+import type { NombrePaleta, PALETAS } from './paletas'
 
 const OPCIONES_PERFIL = PERFILES.map((p) => ({ value: p, label: NOMBRE_PERFIL[p] }))
 const OPCIONES_PREFERENCIA = PREFERENCIAS.map((p) => ({ value: p, label: NOMBRE_PREFERENCIA[p] }))
@@ -50,32 +54,39 @@ const OPCIONES_SEXO = [
   { value: 'M', label: 'Masculino' }
 ]
 
-// Violeta del diseño en Figma, oscurecido hacia abajo: el texto blanco contrasta entre 4,8:1 y 7,9:1 (WCAG AA).
-const DEGRADADO = { from: '#6359FF', to: '#4338CA', deg: 135 }
-
 export function Inicio() {
   const navegar = useNavigate()
   const oscuro = useComputedColorScheme('light') === 'dark'
+  const { inicio } = useMantineTheme().other as { inicio: (typeof PALETAS)[NombrePaleta]['inicio'] } // colores de la paleta (paletas.ts)
+  const deHoy = useCitasDeHoy().data?.length ?? 0
   const boton = {
     className: 'icono-animado',
     variant: 'gradient',
-    gradient: DEGRADADO,
-    w: 360,
+    w: 320,
     h: 300,
     radius: 'md',
     fz: 26,
     styles: { label: { flexDirection: 'column', justifyContent: 'center', gap: 8 } } // ícono arriba del texto, centrados
   } as const
   return (
-    <Center bg={oscuro ? 'dark.6' : '#D9D9D9'} mih="calc(100dvh - 56px - 2 * var(--mantine-spacing-md))" style={{ borderRadius: 'var(--mantine-radius-md)' }}>
-      <Group gap={64}>
-        <Button {...boton} onClick={() => navegar('/pacientes/nuevo')}>
+    <Center bg={oscuro ? inicio.panelOscuro : inicio.panel} mih="calc(100dvh - 56px - 2 * var(--mantine-spacing-md))" style={{ borderRadius: 'var(--mantine-radius-md)' }}>
+      <Group gap={48}>
+        <Button {...boton} gradient={inicio.nuevo} onClick={() => navegar('/pacientes/nuevo')}>
           <UsuarioMas size={200} />
           Paciente nuevo
         </Button>
-        <Button {...boton} onClick={() => navegar('/pacientes')}>
+        <Button {...boton} gradient={inicio.existente} onClick={() => navegar('/pacientes')}>
           <Grupo size={200} />
           Paciente existente
+        </Button>
+        <Button {...boton} gradient={inicio.existente} onClick={() => navegar('/calendario')} pos="relative">
+          {deHoy > 0 && (
+            <Badge variant="white" color="acento" size="lg" pos="absolute" top={14} right={14}>
+              {deHoy} hoy
+            </Badge>
+          )}
+          <Calendario size={200} />
+          Calendario
         </Button>
       </Group>
     </Center>
@@ -95,13 +106,15 @@ export function ListaPacientes() {
     <Stack>
       <Group justify="space-between">
         <Title order={2}>Pacientes</Title>
-        <Button onClick={() => navegar('/pacientes/nuevo')}>Nuevo paciente</Button>
+        <Button color="acento" onClick={() => navegar('/pacientes/nuevo')}>
+          Nuevo paciente
+        </Button>
       </Group>
       <Group>
         <TextInput placeholder="Buscar por nombre o RUT" value={busqueda} onChange={(e) => setBusqueda(e.currentTarget.value)} w={320} />
         <Select placeholder="Todos los perfiles" data={OPCIONES_PERFIL} value={perfil} onChange={(v) => setPerfil(v as Perfil | null)} clearable />
       </Group>
-      {lista.error && <Alert color="red">{lista.error.message}</Alert>}
+      {lista.error && <Alert color="peligro">{lista.error.message}</Alert>}
       <Table highlightOnHover>
         <Table.Thead>
           <Table.Tr>
@@ -136,7 +149,7 @@ export function FichaPaciente() {
     queryFn: () => llamar('pacientes.obtener', { id: Number(id) }),
     enabled: id !== undefined
   })
-  if (id !== undefined && !paciente.data) return paciente.error ? <Alert color="red">{paciente.error.message}</Alert> : <Loader />
+  if (id !== undefined && !paciente.data) return paciente.error ? <Alert color="peligro">{paciente.error.message}</Alert> : <Loader />
   return (
     <Stack gap="xl">
       <FormularioPaciente inicial={paciente.data} />
@@ -189,11 +202,11 @@ function DerechosPaciente({ paciente }: { paciente: Paciente }) {
           <Button variant="default" onClick={() => exportar.mutate()} loading={exportar.isPending}>
             Exportar sus datos (JSON)
           </Button>
-          <Button variant="outline" color="red" onClick={() => setEliminando(true)}>
+          <Button variant="outline" color="peligro" onClick={() => setEliminando(true)}>
             Eliminar paciente…
           </Button>
         </Group>
-        {exportar.error && <Alert color="red">{exportar.error.message}</Alert>}
+        {exportar.error && <Alert color="peligro">{exportar.error.message}</Alert>}
         <Text size="xs" c="dimmed">
           El archivo exportado no va cifrado: entréguelo directamente al paciente y no lo deje en el equipo.
         </Text>
@@ -213,8 +226,8 @@ function DerechosPaciente({ paciente }: { paciente: Paciente }) {
             value={confirmacion}
             onChange={(e) => setConfirmacion(e.currentTarget.value)}
           />
-          {eliminar.error && <Alert color="red">{eliminar.error.message}</Alert>}
-          <Button color="red" disabled={confirmacion.trim() !== nombre} loading={eliminar.isPending} onClick={() => eliminar.mutate()}>
+          {eliminar.error && <Alert color="peligro">{eliminar.error.message}</Alert>}
+          <Button color="peligro" disabled={confirmacion.trim() !== nombre} loading={eliminar.isPending} onClick={() => eliminar.mutate()}>
             Eliminar definitivamente
           </Button>
         </Stack>
@@ -350,7 +363,7 @@ function FormularioPaciente({ inicial }: { inicial?: Paciente }) {
           disabled={!!inicial}
           {...form.getInputProps('consentimiento', { type: 'checkbox' })}
         />
-        {guardar.error && <Alert color="red">{guardar.error.message}</Alert>}
+        {guardar.error && <Alert color="peligro">{guardar.error.message}</Alert>}
         <Group>
           <Button type="submit" loading={guardar.isPending}>Guardar</Button>
           <Button variant="default" onClick={() => navegar('/pacientes')}>Cancelar</Button>

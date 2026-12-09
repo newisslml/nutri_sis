@@ -1,9 +1,10 @@
-// Pantalla de Configuración: valores de cálculo por defecto, respaldo, seguridad, tabla MET y pacientes de prueba.
+// Pantalla de Configuración: valores de cálculo por defecto, respaldo, seguridad, tabla MET, pacientes de prueba y apariencia.
 import {
   Alert,
   Anchor,
   Badge,
   Button,
+  ColorSwatch,
   Group,
   Loader,
   Modal,
@@ -19,7 +20,9 @@ import {
   Tabs,
   Text,
   TextInput,
-  Title
+  Title,
+  useComputedColorScheme,
+  useMantineColorScheme
 } from '@mantine/core'
 import { useForm } from '@mantine/form'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -35,6 +38,7 @@ import {
 } from '../../shared/contratos'
 import { llamar, useCambiosPendientes, validarCon } from './api'
 import { decimal } from './formato'
+import { PALETAS, usePaleta, type NombrePaleta } from './paletas'
 import { fechaHora, RestaurarRespaldo } from './sesion'
 
 const OPCIONES_FORMULA = FORMULAS.map((f) => ({ value: f.id, label: `${f.nombre} (${f.poblacion.descripcion})` }))
@@ -52,7 +56,7 @@ const Seccion = ({ titulo, children }: { titulo: string; children: ReactNode }) 
 
 export function PantallaConfiguracion() {
   const config = useQuery({ queryKey: ['configuracion'], queryFn: () => llamar('configuracion.obtener', undefined) })
-  if (!config.data) return config.error ? <Alert color="red">{config.error.message}</Alert> : <Loader />
+  if (!config.data) return config.error ? <Alert color="peligro">{config.error.message}</Alert> : <Loader />
   return (
     <Stack maw={1000}>
       <Title order={2}>Configuración</Title>
@@ -63,6 +67,7 @@ export function PantallaConfiguracion() {
           <Tabs.Tab value="seguridad">Seguridad</Tabs.Tab>
           <Tabs.Tab value="met">Tabla MET</Tabs.Tab>
           <Tabs.Tab value="prueba">Pacientes de prueba</Tabs.Tab>
+          <Tabs.Tab value="apariencia">Apariencia</Tabs.Tab>
         </Tabs.List>
         {/* Cálculo, respaldo y bloqueo son un solo formulario: guardar en cualquiera guarda todo. */}
         <FormularioConfiguracion inicial={config.data} />
@@ -71,6 +76,9 @@ export function PantallaConfiguracion() {
         </Tabs.Panel>
         <Tabs.Panel value="prueba" pt="md">
           <PacientesPrueba />
+        </Tabs.Panel>
+        <Tabs.Panel value="apariencia" pt="md">
+          <Apariencia />
         </Tabs.Panel>
       </Tabs>
     </Stack>
@@ -99,8 +107,8 @@ function FormularioConfiguracion({ inicial }: { inicial: Configuracion }) {
       <Button onClick={() => form.onSubmit((v) => guardar.mutate(v))()} loading={guardar.isPending} disabled={!form.isDirty()}>
         Guardar
       </Button>
-      {guardar.isSuccess && !form.isDirty() && <Text size="sm" c="green">Guardado</Text>}
-      {guardar.error && <Alert color="red">{guardar.error.message}</Alert>}
+      {guardar.isSuccess && !form.isDirty() && <Text size="sm" c="exito">Guardado</Text>}
+      {guardar.error && <Alert color="peligro">{guardar.error.message}</Alert>}
     </Group>
   )
 
@@ -170,7 +178,7 @@ function FormularioConfiguracion({ inicial }: { inicial: Configuracion }) {
                 </Button>
               )}
             </Group>
-            {elegir.error && <Alert color="red">{elegir.error.message}</Alert>}
+            {elegir.error && <Alert color="peligro">{elegir.error.message}</Alert>}
             {form.values.carpetaRespaldo === null && (
               <Alert color="yellow">
                 Un respaldo en el mismo disco no sirve si el disco falla o se pierde el computador. Elija un pendrive, un disco externo o una carpeta que
@@ -222,8 +230,8 @@ function Respaldos() {
             {ultimo ? `Último respaldo: ${fechaHora(ultimo.fecha)}` : 'Aún no hay respaldos en la carpeta configurada'}
           </Text>
         </Group>
-        {crear.data && <Text size="sm" c="green">{crear.data.ruta ? `Respaldo creado en ${crear.data.ruta}` : 'No hubo cambios desde el último respaldo.'}</Text>}
-        {crear.error && <Alert color="red">{crear.error.message}</Alert>}
+        {crear.data && <Text size="sm" c="exito">{crear.data.ruta ? `Respaldo creado en ${crear.data.ruta}` : 'No hubo cambios desde el último respaldo.'}</Text>}
+        {crear.error && <Alert color="peligro">{crear.error.message}</Alert>}
       </Seccion>
       <Seccion titulo="Restaurar">
         <Text size="sm">
@@ -265,8 +273,8 @@ function Seguridad() {
             <Text size="xs" c="dimmed">
               La clave de recuperación no cambia. Los respaldos anteriores siguen abriendo con la contraseña que tenían.
             </Text>
-            {cambiar.error && <Alert color="red">{cambiar.error.message}</Alert>}
-            {cambiar.isSuccess && <Text size="sm" c="green">Contraseña cambiada</Text>}
+            {cambiar.error && <Alert color="peligro">{cambiar.error.message}</Alert>}
+            {cambiar.isSuccess && <Text size="sm" c="exito">Contraseña cambiada</Text>}
             <Button type="submit" loading={cambiar.isPending} w="fit-content">
               Cambiar contraseña
             </Button>
@@ -320,7 +328,7 @@ function TablaMet() {
         <Select placeholder="Todas las poblaciones" data={OPCIONES_POBLACION} value={poblacion} onChange={setPoblacion} clearable />
         <Button onClick={() => setEditando({ ...VACIA, poblacion: poblacion ?? 'adulto' })}>Agregar actividad</Button>
       </Group>
-      {actividades.error && <Alert color="red">{actividades.error.message}</Alert>}
+      {actividades.error && <Alert color="peligro">{actividades.error.message}</Alert>}
       <Text size="sm" c="dimmed">
         {filtradas.length} actividades{filtradas.length > MAXIMO ? `, se muestran las primeras ${MAXIMO}: busque para acotar` : ''}
       </Text>
@@ -382,7 +390,7 @@ function EditorActividad({ inicial, alTerminar }: { inicial: ActividadMetFormula
         <TextInput label="Categoría" {...form.getInputProps('categoria')} />
         <TextInput label="Actividad" {...form.getInputProps('nombre')} />
         <NumberInput label="MET" decimalSeparator="," decimalScale={2} step={0.1} min={0.5} max={25} w={160} {...form.getInputProps('met')} />
-        {(guardar.error || eliminar.error) && <Alert color="red">{(guardar.error ?? eliminar.error)!.message}</Alert>}
+        {(guardar.error || eliminar.error) && <Alert color="peligro">{(guardar.error ?? eliminar.error)!.message}</Alert>}
         <Group justify="space-between">
           <Button type="submit" loading={guardar.isPending}>
             Guardar
@@ -391,7 +399,7 @@ function EditorActividad({ inicial, alTerminar }: { inicial: ActividadMetFormula
             <Anchor
               component="button"
               type="button"
-              c="red"
+              c="peligro"
               size="sm"
               onClick={() => window.confirm('¿Eliminar esta actividad de la tabla MET?') && eliminar.mutate()}
             >
@@ -401,6 +409,54 @@ function EditorActividad({ inicial, alTerminar }: { inicial: ActividadMetFormula
         </Group>
       </Stack>
     </form>
+  )
+}
+
+/** Paleta y modo claro/oscuro: se aplican al instante y quedan guardados en este equipo, no en la base. */
+function Apariencia() {
+  const [paleta, setPaleta] = usePaleta()
+  const { setColorScheme } = useMantineColorScheme()
+  const modo = useComputedColorScheme('light')
+  return (
+    <Seccion titulo="Apariencia">
+      <Text size="sm" c="dimmed">
+        Se aplica al instante y queda guardada en este equipo. Los gráficos, los colores de los macros y la escala del pichi no
+        cambian.
+      </Text>
+      <Stack gap={4}>
+        <Text size="sm" fw={500}>
+          Paleta de colores
+        </Text>
+        <SegmentedControl
+          value={paleta}
+          onChange={(v) => setPaleta(v as NombrePaleta)}
+          data={Object.entries(PALETAS).map(([valor, p]) => ({
+            value: valor,
+            label: (
+              <Group gap={6} justify="center" wrap="nowrap">
+                {p.muestra.map((c, i) => (
+                  <ColorSwatch key={i} color={c} size={14} />
+                ))}
+                {p.nombre}
+              </Group>
+            )
+          }))}
+        />
+      </Stack>
+      <Stack gap={4}>
+        <Text size="sm" fw={500}>
+          Modo
+        </Text>
+        <SegmentedControl
+          value={modo}
+          onChange={(v) => setColorScheme(v as 'light' | 'dark')}
+          data={[
+            { value: 'light', label: 'Claro' },
+            { value: 'dark', label: 'Oscuro' }
+          ]}
+        />
+      </Stack>
+    </Seccion>
   )
 }
 
@@ -422,16 +478,16 @@ function PacientesPrueba() {
           </Button>
           <Button
             variant="default"
-            color="red"
+            color="peligro"
             onClick={() => window.confirm('¿Eliminar todos los pacientes de prueba con sus controles?') && eliminar.mutate()}
             loading={eliminar.isPending}
           >
             Eliminar pacientes de prueba
           </Button>
         </Group>
-        {crear.data && <Text size="sm" c="green">Se crearon {crear.data.pacientes} pacientes de prueba.</Text>}
-        {eliminar.data && <Text size="sm" c="green">Se eliminaron {eliminar.data.pacientes} pacientes de prueba.</Text>}
-        {(crear.error || eliminar.error) && <Alert color="red">{(crear.error ?? eliminar.error)!.message}</Alert>}
+        {crear.data && <Text size="sm" c="exito">Se crearon {crear.data.pacientes} pacientes de prueba.</Text>}
+        {eliminar.data && <Text size="sm" c="exito">Se eliminaron {eliminar.data.pacientes} pacientes de prueba.</Text>}
+        {(crear.error || eliminar.error) && <Alert color="peligro">{(crear.error ?? eliminar.error)!.message}</Alert>}
       </Seccion>
     </Stack>
   )

@@ -7,6 +7,9 @@ import {
   bicompartimental,
   kerr,
   perfilPhantom,
+  GRUPOS,
+  ZONAS_PLIEGUES,
+  plieguesPorZona,
   somatotipo,
   sumaPliegues,
   type DatosAntropometria,
@@ -24,7 +27,7 @@ import {
 import { evaluarPediatria } from '../../calculo/pediatria'
 import type { Paciente } from '../../shared/contratos'
 import { formatearEdad } from '../../shared/validaciones'
-import { BarraClasificacion, COLOR_NIVEL, Dona, EvolucionPorSerie, GraficoPhantom, Somatocarta, colorCss, panel, type PanelEvolucion } from './graficos'
+import { BarraClasificacion, COLOR_NIVEL, Dona, EvolucionPorSerie, GraficoPhantom, GraficoPliegues, Somatocarta, colorCss, panel, type PanelEvolucion } from './graficos'
 import { decimal, fechaCL, kilos, puntajeZ } from './formato'
 
 export type PuntoEvolucion = { fecha: string; datos: DatosAntropometria }
@@ -232,6 +235,9 @@ const PERIMETROS_EVOLUCION = [
 ] as const
 
 /** Paneles de medidas directas, comunes a ambos informes: Σ 6 pliegues y perímetros. */
+// Pliegues por zona: un color por zona (brazo, tronco, pierna); cada pliegue va en su propia fila.
+const COLOR_ZONA = ['violet.6', 'orange.6', 'teal.6']
+
 const panelesMedidas = (puntos: PuntoEvolucion[]): PanelEvolucion[] => [
   panel(
     'Σ 6 pliegues',
@@ -268,13 +274,14 @@ function Evolucion({ puntos, paneles }: { puntos: PuntoEvolucion[]; paneles: Pan
   )
 }
 
-const SinDatos = () => <Alert color="blue">Ingrese fecha, peso y talla en la pestaña Antropometría para ver el informe.</Alert>
+const SinDatos = () => <Alert color="info">Ingrese fecha, peso y talla en la pestaña Antropometría para ver el informe.</Alert>
 
 export function InformePentacompartimental({ datos, evolucion, ...resto }: Props) {
   if (!datos) return <SinDatos />
   const k = kerr(datos)
   const so = somatotipo(datos)
   const perfil = perfilPhantom(datos)
+  const zonasPliegues = plieguesPorZona(datos)
   const zPeso = perfil.find((g) => g.titulo === 'Composición corporal')!.puntos[0].z
   const kerrPorPunto = (kg: (r: Extract<typeof k, { resultado: unknown }>['resultado']) => number) =>
     evolucion.map((p) => {
@@ -292,6 +299,31 @@ export function InformePentacompartimental({ datos, evolucion, ...resto }: Props
   return (
     <Stack>
       <Antecedentes datos={datos} {...resto} />
+      <SimpleGrid cols={{ base: 1, md: 2 }}>
+        <Seccion titulo="Somatotipo (Heath-Carter)">
+          {'faltan' in so ? (
+            <Falta faltan={so.faltan} />
+          ) : (
+            <Stack align="center">
+              <Somatocarta x={so.resultado.x} y={so.resultado.y} />
+              <SimpleGrid cols={3} w="100%">
+                <Dato titulo="Endomorfia">{kilos(so.resultado.endo)}</Dato>
+                <Dato titulo="Mesomorfia">{kilos(so.resultado.meso)}</Dato>
+                <Dato titulo="Ectomorfia">{kilos(so.resultado.ecto)}</Dato>
+              </SimpleGrid>
+            </Stack>
+          )}
+        </Seccion>
+        <Seccion titulo="Perfil Phantom (score Z)">
+          <Stack>
+            <GraficoPhantom grupos={perfil} />
+            <Text size="sm" c="dimmed">
+              Cada punto es la distancia, en desviaciones estándar, entre la medida y el Phantom de Ross y Wilson ajustado a la talla del paciente. La
+              franja central es ±1; fuera de ±2 se marca en rojo.
+            </Text>
+          </Stack>
+        </Seccion>
+      </SimpleGrid>
       <SimpleGrid cols={{ base: 1, md: 2 }}>
         <Seccion titulo="Composición corporal (Kerr, 1988)">
           {'faltan' in k ? (
@@ -337,31 +369,20 @@ export function InformePentacompartimental({ datos, evolucion, ...resto }: Props
             </Stack>
           )}
         </Seccion>
-        <Seccion titulo="Somatotipo (Heath-Carter)">
-          {'faltan' in so ? (
-            <Falta faltan={so.faltan} />
-          ) : (
-            <Stack align="center">
-              <Somatocarta x={so.resultado.x} y={so.resultado.y} />
-              <SimpleGrid cols={3} w="100%">
-                <Dato titulo="Endomorfia">{kilos(so.resultado.endo)}</Dato>
-                <Dato titulo="Mesomorfia">{kilos(so.resultado.meso)}</Dato>
-                <Dato titulo="Ectomorfia">{kilos(so.resultado.ecto)}</Dato>
-              </SimpleGrid>
+        <Seccion titulo="Pliegues por zona (mm)">
+          {zonasPliegues.length ? (
+            <Stack>
+              <GraficoPliegues zonas={zonasPliegues} />
+              <Text size="sm" c="dimmed">
+                Milímetros de cada pliegue, agrupados por zona. Todas las barras usan la misma escala para comparar zonas entre sí.
+              </Text>
             </Stack>
+          ) : (
+            <Text size="sm" c="dimmed">Sin pliegues medidos.</Text>
           )}
         </Seccion>
       </SimpleGrid>
       <SimpleGrid cols={{ base: 1, md: 2 }}>
-        <Seccion titulo="Perfil Phantom (score Z)">
-          <Stack>
-            <GraficoPhantom grupos={perfil} />
-            <Text size="sm" c="dimmed">
-              Cada punto es la distancia, en desviaciones estándar, entre la medida y el Phantom de Ross y Wilson ajustado a la talla del paciente. La
-              franja central es ±1; fuera de ±2 se marca en rojo.
-            </Text>
-          </Stack>
-        </Seccion>
         <Indicadores
           datos={datos}
           paciente={resto.paciente}
@@ -381,6 +402,20 @@ export function InformePentacompartimental({ datos, evolucion, ...resto }: Props
           panel('Masa adiposa', 'yellow.6', kerrPorPunto((r) => r.adiposa.kg)),
           panel('Masa muscular', 'red.6', kerrPorPunto((r) => r.muscular.kg)),
           ...panelesMedidas(evolucion),
+          {
+            titulo: 'Pliegues por zona',
+            unidad: 'mm',
+            paso: 10,
+            filas: true,
+            series: ZONAS_PLIEGUES.flatMap(([zona, sitios], zi) =>
+              sitios.map((s) => ({
+                nombre: GRUPOS.pliegues.sitios[s],
+                color: COLOR_ZONA[zi],
+                grupo: zona,
+                valores: evolucion.map((p) => p.datos.medidas.pliegues[s] ?? null)
+              }))
+            )
+          },
           panel('Índice adiposo/muscular', 'cyan.6', kerrPorPunto((r) => r.adiposa.kg / r.muscular.kg), '', 0.1),
           panel('Índice músculo/hueso', 'indigo.6', kerrPorPunto((r) => r.muscular.kg / r.osea.kg), '', 0.1)
         ]}
@@ -389,7 +424,8 @@ export function InformePentacompartimental({ datos, evolucion, ...resto }: Props
   )
 }
 
-export function InformeBicompartimental({ datos, evolucion, ...resto }: Props) {
+/** `ocultarAntecedentes`: en el PDF de la entrega, el bloque de antecedentes ya sale en el pentacompartimental. */
+export function InformeBicompartimental({ datos, evolucion, ocultarAntecedentes = false, ...resto }: Props & { ocultarAntecedentes?: boolean }) {
   const [metodo, setMetodo] = useState<MetodoMusculo>('estimado')
   if (!datos) return <SinDatos />
   const bi = bicompartimental(datos, metodo)
@@ -408,7 +444,7 @@ export function InformeBicompartimental({ datos, evolucion, ...resto }: Props) {
 
   return (
     <Stack>
-      <Antecedentes datos={datos} {...resto} />
+      {!ocultarAntecedentes && <Antecedentes datos={datos} {...resto} />}
       <Seccion titulo="Composición corporal (bicompartimental)">
         <SegmentedControl
           mb="md"

@@ -13,7 +13,10 @@ npm run build        # compila a out/
 npm start            # abre la versión compilada
 npm test             # pruebas (node:test)
 npm run typecheck    # revisión de tipos
+npm run dist         # instalador de Windows en dist/Blob-Setup-<versión>.exe
 ```
+
+Para actualizar, se sube `version` en `package.json`, se arma de nuevo y se instala encima: los datos de `%APPDATA%\SistemaNutri` no se tocan. El instalador va sin firma, así que Windows SmartScreen avisa la primera vez ("Más información" → "Ejecutar de todas formas").
 
 La primera vez pide el nombre del profesional y una contraseña, y muestra la **clave de recuperación**: hay que imprimirla, porque es la única forma de abrir los datos si se olvida la contraseña.
 

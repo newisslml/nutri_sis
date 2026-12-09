@@ -375,3 +375,18 @@ export function perfilPhantom(d: DatosAntropometria): PerfilPhantom {
   ]
   return [...medidas.filter((g) => g.puntos.length), { titulo: 'Composición corporal', puntos: composicion }]
 }
+
+/** Pliegues agrupados por zona del cuerpo; solo los sitios medidos. Una zona sin medidas no aparece. */
+export const ZONAS_PLIEGUES: [string, Sitio<'pliegues'>[]][] = [
+  ['Brazo', ['tricipital', 'bicipital']],
+  ['Tronco', ['subescapular', 'supraespinal', 'crestaIliaca', 'abdominal']],
+  ['Pierna', ['musloFrontal', 'pantorrilla']]
+]
+export type PliegueZona = { zona: string; total: number; sitios: { nombre: string; mm: number }[] }[]
+export function plieguesPorZona(d: DatosAntropometria): PliegueZona {
+  const pl = d.medidas.pliegues as Record<string, number | undefined>
+  return ZONAS_PLIEGUES.flatMap(([zona, sitios]) => {
+    const medidos = sitios.flatMap((s) => (pl[s] === undefined ? [] : [{ nombre: GRUPOS.pliegues.sitios[s], mm: pl[s]! }]))
+    return medidos.length ? [{ zona, total: medidos.reduce((t, x) => t + x.mm, 0), sitios: medidos }] : []
+  })
+}

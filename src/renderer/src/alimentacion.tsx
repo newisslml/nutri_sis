@@ -42,17 +42,12 @@ import {
   type Requerimiento
 } from '../../calculo/intercambio'
 import type { Paciente, Pauta, Recordatorio } from '../../shared/contratos'
+import { sumarDias } from '../../shared/validaciones'
 import { decimal, fechaCL, kcal } from './formato'
 import { OBJETIVOS, RECOMENDACIONES, REGIMENES, SUPLEMENTOS, preparacionesPara } from './textos-pauta'
 
 const gramos = (n: number) => `${Math.round(n).toLocaleString('es-CL')} g`
 const pct = (fraccion: number) => `${Math.round(fraccion * 100)} %`
-
-/** Fecha ISO más n días, sin desfase por zona horaria. */
-export function sumarDias(iso: string, n: number): string {
-  const [a, m, d] = iso.split('-').map(Number)
-  return new Date(Date.UTC(a, m - 1, d + n)).toISOString().slice(0, 10)
-}
 
 export type Objetivo = { objetivo: ObjetivoCalorico; ajustePct: number }
 
@@ -450,7 +445,7 @@ export function ArmadorPauta({
               </Table.Tbody>
             </Table>
             {reqs.some((r) => r.cho < 0) && (
-              <Alert color="red" mt="sm">
+              <Alert color="peligro" mt="sm">
                 Proteínas y lípidos superan la meta calórica: no quedan calorías para carbohidratos.
               </Alert>
             )}

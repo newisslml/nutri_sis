@@ -4,6 +4,7 @@ import { GRUPOS, type Medidas } from '../calculo/antropometria'
 import { FORMULAS } from '../calculo/formulas'
 import { ADICIONAL, GRUPOS_JUVENILES, type EntradaGasto, type EstadoFisiologico, type ResultadoGasto } from '../calculo/gasto'
 import { CODIGOS } from '../calculo/intercambio'
+import { MODALIDADES, TIPOS_CITA } from './citas'
 import { edadEnAnios, formatearRut, hoyISO, validarRut } from './validaciones'
 
 z.config(z.locales.es())
@@ -259,6 +260,7 @@ export type ExportacionPaciente = {
   generado: string
   paciente: Paciente
   controles: Control[]
+  citas: Cita[]
   auditoria: { fecha: string; tabla: string; registroId: number; campo: string; valorAnterior: string | null; valorNuevo: string | null }[]
 }
 
@@ -281,6 +283,22 @@ export function entradaGasto(c: ControlGuardar, p: Pick<Paciente, 'fechaNacimien
     semana: c.semana
   }
 }
+
+/** Consulta agendada en el calendario (nombres de modalidad y tipo en shared/citas.ts). */
+export const citaGuardar = z.object({
+  id: z.number().int().positive().optional(),
+  pacienteId: z.number('Elija el paciente').int().positive('Elija el paciente'),
+  fecha,
+  hora: z.string().regex(/^\d{2}:\d{2}$/, 'Ingrese la hora'),
+  modalidad: z.enum(MODALIDADES),
+  tipo: z.enum(TIPOS_CITA),
+  objetivo: z.string().trim(),
+  notas: z.string().trim()
+})
+export type CitaGuardar = z.output<typeof citaGuardar>
+export type Cita = Omit<CitaGuardar, 'id'> & { id: number; paciente: string }
+/** Del último control del paciente: fecha del próximo control según la pauta (null sin controles), objetivo y metas. */
+export type SugerenciaCita = { fecha: string | null; objetivo: string; metas: string }
 
 export const entradas = {
   'sesion.estado': z.undefined(),
@@ -318,6 +336,10 @@ export const entradas = {
   'controles.obtener': z.object({ id: z.number().int().positive() }),
   'controles.descartar': z.object({ id: z.number().int().positive() }),
   'controles.guardar': controlGuardar,
+  'citas.listar': z.object({ desde: fecha, hasta: fecha }),
+  'citas.guardar': citaGuardar,
+  'citas.eliminar': z.object({ id: z.number().int().positive() }),
+  'citas.sugerencia': z.object({ pacienteId: z.number().int().positive() }),
   'archivos.guardarPdf': z.object({ nombre: z.string().trim().min(1), mismaCarpeta: z.boolean().optional() }),
   'archivos.elegirCarpeta': z.object({ titulo: z.string() })
 }
@@ -351,6 +373,10 @@ export type Salidas = {
   'controles.obtener': Control
   'controles.descartar': null
   'controles.guardar': Control
+  'citas.listar': Cita[]
+  'citas.guardar': Cita
+  'citas.eliminar': null
+  'citas.sugerencia': SugerenciaCita
   'archivos.guardarPdf': string | null // ruta del PDF, o null si se canceló
   'archivos.elegirCarpeta': string | null // null si se canceló
 }

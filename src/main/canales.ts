@@ -4,6 +4,7 @@ import { join, resolve } from 'node:path'
 import { ZodError, type z } from 'zod'
 import { CONFIGURACION_INICIAL, entradas, type Canal, type Configuracion, type Respuesta, type Salidas } from '../shared/contratos'
 import { claveATexto, desenvolver, envolver, nuevaClave, textoAClave, type Envoltura } from './claves'
+import * as citas from './citas'
 import * as configuracion from './configuracion'
 import * as controles from './controles'
 import { abrirBase, VERSION_ESQUEMA, type DB } from './db'
@@ -228,6 +229,13 @@ export function crearCanales(carpeta: string, guardian: Guardian | null = null) 
     return null
   })
   manejar('controles.guardar', (c) => controles.guardar(base(), c, profesionalId))
+  manejar('citas.listar', ({ desde, hasta }) => citas.listar(base(), desde, hasta))
+  manejar('citas.guardar', (c) => citas.guardar(base(), c, profesionalId))
+  manejar('citas.eliminar', ({ id }) => {
+    citas.eliminar(base(), id)
+    return null
+  })
+  manejar('citas.sugerencia', ({ pacienteId }) => citas.sugerencia(base(), pacienteId))
 
   /** Al salir: respalda si la base se abrió en esta ejecución (sin cambios no crea copia) y la cierra. */
   function cerrar(): void {
