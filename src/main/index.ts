@@ -5,8 +5,9 @@ import { dirname, join } from 'node:path'
 import { entradas } from '../shared/contratos'
 import { crearCanales } from './canales'
 
+// Instalada: %APPDATA%\Blob. En desarrollo: %APPDATA%\SistemaNutri, para que la instalada parta sin los datos de prueba.
 // NUTRI_DATOS permite apuntar a una carpeta de prueba sin tocar los datos reales.
-app.setPath('userData', process.env.NUTRI_DATOS ?? join(app.getPath('appData'), 'SistemaNutri'))
+app.setPath('userData', process.env.NUTRI_DATOS ?? join(app.getPath('appData'), app.isPackaged ? 'Blob' : 'SistemaNutri'))
 
 // Registro de errores en registro.log, junto a los datos: errores del backend (console.error), excepciones no atrapadas y
 // errores y caídas de la ventana. Al pasar 1 MB queda uno anterior (registro.log.1). Solo mensajes de error, no datos de pacientes.

@@ -1,6 +1,6 @@
 # Instalador de Windows (tarjeta #20). Se arma con: npm run dist  ->  dist/Blob-Setup-<versión>.exe
 # Instala por usuario, con acceso directo en el escritorio y en el menú Inicio. La versión nueva se instala encima de la
-# anterior. Los datos (%APPDATA%\SistemaNutri) no se tocan al actualizar ni al desinstalar.
+# anterior. Los datos (%APPDATA%\Blob, ver src/main/index.ts) no se tocan al actualizar ni al desinstalar.
 
 # Igual a app.setAppUserModelId en src/main/index.ts: si no coinciden, Windows no muestra los avisos del calendario.
 appId: cl.blob.nutri
@@ -18,3 +18,4 @@ win:
 nsis:
   artifactName: Blob-Setup-${version}.${ext}
   shortcutName: Blob
+  deleteAppDataOnUninstall: false # ya es el valor por defecto; ahí están los pacientes, nunca cambiarlo

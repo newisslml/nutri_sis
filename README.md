@@ -16,7 +16,7 @@ npm run typecheck    # revisión de tipos
 npm run dist         # instalador de Windows en dist/Blob-Setup-<versión>.exe
 ```
 
-Para actualizar, se sube `version` en `package.json`, se arma de nuevo y se instala encima: los datos de `%APPDATA%\SistemaNutri` no se tocan. El instalador va sin firma, así que Windows SmartScreen avisa la primera vez ("Más información" → "Ejecutar de todas formas").
+Para actualizar, se sube `version` en `package.json`, se arma de nuevo y se instala encima: los datos de `%APPDATA%\Blob` no se tocan, tampoco al desinstalar. El instalador va sin firma, así que Windows SmartScreen avisa la primera vez ("Más información" → "Ejecutar de todas formas").
 
 La primera vez pide el nombre del profesional y una contraseña, y muestra la **clave de recuperación**: hay que imprimirla, porque es la única forma de abrir los datos si se olvida la contraseña.
 
@@ -50,10 +50,12 @@ Primer ingreso, qué probar, comportamiento esperado, API y el texto para el cha
 
 ## Datos
 
-- `%APPDATA%\SistemaNutri\nutri.db`: base SQLite cifrada (formato SQLCipher 4).
-- `%APPDATA%\SistemaNutri\claves.json`: clave de la base, cifrada con la contraseña. Se respalda junto con `nutri.db`.
-- `%APPDATA%\SistemaNutri\registro.log`: errores del backend y de la ventana, para diagnosticar fallas (sin datos de pacientes).
-- `%APPDATA%\SistemaNutri\sesion-recordada.bin`: solo si se marcó "Recordar en este equipo"; la clave cifrada con la cuenta de Windows (DPAPI).
+Carpeta de datos: `%APPDATA%\Blob` en la app instalada y `%APPDATA%\SistemaNutri` en desarrollo (`npm run dev`, `npm start`), así la instalada parte sin los datos de prueba. Dentro:
+
+- `nutri.db`: base SQLite cifrada (formato SQLCipher 4).
+- `claves.json`: clave de la base, cifrada con la contraseña. Se respalda junto con `nutri.db`.
+- `registro.log`: errores del backend y de la ventana, para diagnosticar fallas (sin datos de pacientes).
+- `sesion-recordada.bin`: solo si se marcó "Recordar en este equipo"; la clave cifrada con la cuenta de Windows (DPAPI).
 - Respaldos: al cerrar (si hubo cambios) y a pedido, en la carpeta de Configuración (por defecto `respaldos` junto a los datos), una carpeta `respaldo-AAAA-MM-DD_HHMMSS` con `nutri.db` y `claves.json`. Restaurar deja los archivos reemplazados como `*.antes-de-restaurar.bak`.
 - `NUTRI_DATOS=<carpeta>` cambia esa ubicación, para probar sin tocar los datos reales.
 - La tabla MET se carga desde `MET.md` (Compendio 2011, 822 actividades) al crear o migrar la base.
